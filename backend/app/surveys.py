@@ -217,7 +217,8 @@ def edit_open_round(
     question: str | None = None,
     labels: dict[int, tuple[str, str]] | None = None,
 ) -> Round:
-    """items: a yes/no survey's wording; question and labels (by item id): a picture survey's. None: unchanged."""
+    """items: a yes/no survey's wording; question and labels (by item id, the pairs to change): a picture survey's.
+    None: unchanged."""
     rnd = _open_round(survey)
     is_pictures = survey.kind == SurveyKind.PICTURES
     if is_pictures and items is not None:
@@ -230,7 +231,8 @@ def edit_open_round(
         labels = {
             item_id: (pictures.clean_label(a), pictures.clean_label(b)) for item_id, (a, b) in labels.items()
         }
-        if set(labels) != {ri.item_id for ri in rnd.items}:
+        # Only the pairs whose labels changed need be given, but each must be one of the round's pairs
+        if not set(labels) <= {ri.item_id for ri in rnd.items}:
             raise Conflict("pictures_fixed_while_open")
     if title is not None:
         survey.title = title
@@ -240,6 +242,8 @@ def edit_open_round(
     if is_pictures and labels is not None:
         now = timeutil.utcnow()
         for ri in rnd.items:
+            if ri.item_id not in labels:
+                continue
             ri.label_a, ri.label_b = labels[ri.item_id]
             text = summary(ri.label_a, ri.label_b)
             if text != ri.text:

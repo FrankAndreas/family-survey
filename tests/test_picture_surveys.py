@@ -284,8 +284,7 @@ def test_pictures_cannot_change_while_open(w):
     sid = w.create_pictures([(p[0], p[1]), (p[2], p[3])])
     current = labels_body(items(w, sid))
     url = f"/api/surveys/{sid}/round"
-    # A pair left out (removed) or one more (added): the pairs are fixed while the round is open
-    refused(w.call("Admin", "PATCH", url, json={"labels": current[:1]}), "pictures_fixed_while_open", 409)
+    # A pair that isn't the round's (added) or one given twice: the pairs are fixed while the round is open
     extra = current + [{"item_id": 99999, "label_a": "", "label_b": ""}]
     refused(w.call("Admin", "PATCH", url, json={"labels": extra}), "pictures_fixed_while_open", 409)
     refused(w.call("Admin", "PATCH", url, json={"labels": [current[0], current[0]]}), "pictures_fixed_while_open", 409)
@@ -294,6 +293,22 @@ def test_pictures_cannot_change_while_open(w):
     r = w.call("Admin", "PATCH", url, json={"items": [{"item_id": first, "text": "x"}]})
     refused(r, "pictures_fixed_while_open", 409)
     assert [i["picture_a"] for i in items(w, sid)] == [p[0], p[2]]
+
+
+def test_one_label_changes_while_open_without_the_other_pairs(w, now):
+    p = w.pictures(4)
+    sid = w.create_pictures([(p[0], p[1], "Strand", "Berge"), (p[2], p[3], "Pizza", "Pasta")])
+    assert answer(w, "Lena", sid, ["a", "b"]).status_code == 200
+    now(datetime(2026, 10, 30, 12, 5))
+    second_id = items(w, sid)[1]["item_id"]
+    r = w.call("Admin", "PATCH", f"/api/surveys/{sid}/round",
+               json={"labels": [{"item_id": second_id, "label_a": "Pizza", "label_b": "Risotto"}]})
+    assert r.status_code == 200, r.text
+    first, second = r.json()["round"]["items"]
+    assert (first["text"], first["changed_at"], first["previous_text"]) == ("Strand / Berge", None, None)
+    assert (second["text"], second["previous_text"]) == ("Pizza / Risotto", "Pizza / Pasta")
+    assert second["changed_at"] is not None
+    assert [i["picture_a"] for i in r.json()["round"]["items"]] == [p[0], p[2]]
 
 
 def test_label_too_long_while_open(w):

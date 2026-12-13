@@ -5,7 +5,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as pictures from '../pictures';
-import { berge, pizza, strand, PICTURE_LIMITS } from '../pictures.test-helper';
+import { berge, pizza, strand, KATZE, PICTURE_LIMITS } from '../pictures.test-helper';
 import * as surveys from '../surveys';
 import * as surveySchema from '../surveySchema';
 import { sampleSchema } from '../surveySchema.test-helper';
@@ -327,7 +327,7 @@ describe('picture surveys: edit and send again', () => {
         const router = show('/s/s1/edit');
         const question = await screen.findByLabelText('Frage');
         expect(question).toHaveValue(QUESTION);
-        expect(screen.getAllByLabelText('Beschriftung A').map((e) => (e as HTMLInputElement).value)).toEqual(['Strand', '']);
+        expect((await screen.findAllByLabelText('Beschriftung A')).map((e) => (e as HTMLInputElement).value)).toEqual(['Strand', '']);
         expect(screen.queryByRole('radio', { name: 'Bilder vergleichen' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Bild ändern' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Paar hinzufügen|Paar 1 entfernen|Paar 1 nach unten/ })).not.toBeInTheDocument();
@@ -346,6 +346,19 @@ describe('picture surveys: edit and send again', () => {
             }),
         );
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+
+    it('edit: one label of two pairs changed sends only that pair', async () => {
+        getSurvey.mockResolvedValue(pictureOpen);
+        editRound.mockResolvedValue(pictureOpen);
+        const user = userEvent.setup();
+        show('/s/s1/edit');
+        const labelsB = await screen.findAllByLabelText('Beschriftung B');
+        await user.type(labelsB[1], KATZE);
+        await user.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+        await waitFor(() =>
+            expect(editRound).toHaveBeenCalledWith('s1', { add: [], remove: [], labels: [{ item_id: 21, label_a: '', label_b: KATZE }] }),
+        );
     });
 
     it('send again: pairs carry over, a picture can be replaced, a pair added and removed', async () => {
