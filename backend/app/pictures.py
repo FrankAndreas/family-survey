@@ -6,7 +6,7 @@ import io
 from dataclasses import dataclass
 
 import pillow_heif
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 from sqlalchemy import distinct, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -48,14 +48,18 @@ def process(data: bytes) -> Processed:
         raise TooLarge("picture_too_big", max=MAX_UPLOAD_BYTES)
     try:
         with Image.open(io.BytesIO(data), formats=FORMATS) as source:
+            # Pillow only warns up to twice MAX_IMAGE_PIXELS and decodes it whole: refuse what it warns about
+            if source.width * source.height > Image.MAX_IMAGE_PIXELS:
+                raise Image.DecompressionBombError("too many pixels")
             # JPEG: decode at a reduced scale when the photo is much larger than what is kept
             source.draft("RGB", (PICTURE_EDGE, PICTURE_EDGE))
             source.load()
             img = ImageOps.exif_transpose(source)
             has_alpha = img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info)
             img = img.convert("RGBA" if has_alpha else "RGB")
-    except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError, SyntaxError, EOFError):
-        # Not a picture, a truncated one, or one far too large in pixels to open safely
+    except Exception:
+        # Not a picture, a truncated one, one far too large in pixels to open safely, or one whose metadata Pillow
+        # trips over (damaged EXIF raises TypeError and others): whatever fails here is an unreadable picture
         raise Unprocessable("picture_unreadable") from None
     img.thumbnail((PICTURE_EDGE, PICTURE_EDGE), Image.Resampling.LANCZOS)
     content = _webp(img)

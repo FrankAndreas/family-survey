@@ -56,6 +56,18 @@ def png_bomb(edge=20000) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
+def jpeg_broken_exif() -> bytes:
+    """A JPEG turned by its EXIF orientation whose XResolution, a rational, is stored as text: Pillow fails writing
+    the EXIF back after turning it."""
+
+    entries = [(0x0112, 3, 1, struct.pack("<H", 6)), (0x011A, 2, 4, b"abc\0")]
+    ifd = struct.pack("<H", len(entries))
+    for tag, kind, count, value in entries:
+        ifd += struct.pack("<HHI", tag, kind, count) + value.ljust(4, b"\0")
+    tiff = b"II*\0" + struct.pack("<I", 8) + ifd + b"\0\0\0\0"
+    return _save(Image.new("RGB", (30, 20), (200, 60, 40)), "JPEG", exif=b"Exif\0\0" + tiff)
+
+
 def opened(data: bytes) -> Image.Image:
     img = Image.open(io.BytesIO(data))
     img.load()

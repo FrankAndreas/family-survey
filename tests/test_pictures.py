@@ -1,10 +1,12 @@
 """The picture collection: upload, processing, categories, privacy of the bytes. Invented people, generated images."""
 
+import math
 from datetime import datetime
 
 import picture_samples as samples
 import pytest
 from api_setup import World
+from PIL import Image
 
 from app import limits, models
 from app.timeutil import utcnow
@@ -120,6 +122,20 @@ def test_decompression_bomb_is_refused(w):
     data = samples.png_bomb()
     assert len(data) < limits.MAX_UPLOAD_BYTES
     r = upload(w, data=data, name="bomb.png")
+    assert r.status_code == 422 and r.json()["detail"] == "picture_unreadable"
+
+
+def test_picture_with_damaged_exif_is_refused(w):
+    r = upload(w, data=samples.jpeg_broken_exif())
+    assert r.status_code == 422 and r.json()["detail"] == "picture_unreadable"
+
+
+@pytest.mark.filterwarnings("ignore::PIL.Image.DecompressionBombWarning")
+def test_picture_just_over_the_pixel_limit_is_refused(w):
+    # Pillow only warns between MAX_IMAGE_PIXELS and twice that, and would decode it whole
+    edge = math.isqrt(Image.MAX_IMAGE_PIXELS) + 1
+    assert Image.MAX_IMAGE_PIXELS < edge * edge < 2 * Image.MAX_IMAGE_PIXELS
+    r = upload(w, data=samples.png_bomb(edge), name="gross.png")
     assert r.status_code == 422 and r.json()["detail"] == "picture_unreadable"
 
 
