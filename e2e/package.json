@@ -1,0 +1,14 @@
+{
+  "name": "survey-e2e",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "playwright-core": "1.65.2"
+  }
+}

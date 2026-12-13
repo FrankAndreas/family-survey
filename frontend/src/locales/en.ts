@@ -1,0 +1,33 @@
+import type de from './de';
+
+// Same keys as de.ts: a missing or extra key is a type error
+const en: typeof de = {
+    common: {
+        appName: 'Surveys',
+        loading: 'Loading…',
+    },
+    nav: {
+        hub: '⌂ Hub',
+        logout: 'Log out',
+        skipToContent: 'Skip to content',
+    },
+    roles: { PARENT: 'Parent', CHILD: 'Child' },
+    access: {
+        noAccessTitle: 'No access',
+        noAccess: 'Please ask a parent to give you access to the surveys in the family hub.',
+        otherPerson: 'Log in as someone else',
+        hubDownTitle: 'Logging in does not work right now',
+        hubDown: 'The family hub or the surveys are not answering (maybe the NAS is restarting).',
+        retry: 'Try again',
+    },
+    errors: {
+        generic: 'Something went wrong. Please try again.',
+        network: 'The server cannot be reached.',
+        not_logged_in: 'You are no longer logged in.',
+        no_access: 'You have no access to the surveys. A parent can give it in the family hub.',
+        hub_unavailable: 'The family hub cannot be reached right now. Try again in a moment.',
+        csrf: 'This change did not come from the surveys themselves. Reload the page.',
+    },
+};
+
+export default en;
