@@ -181,7 +181,8 @@ export default function SurveyForm() {
                     onImport={(result) => {
                         if (result.state) setState(result.state);
                         setUnknownNames(result.unknownNames);
-                        setProblems([]);
+                        // Taken anyway: its limit errors are what is left to fix here
+                        setProblems(result.errors.filter((code): code is FormError => !code.startsWith('import_')));
                     }}
                 />
             )}
@@ -228,6 +229,11 @@ export default function SurveyForm() {
                         {t('form.retry')}
                     </button>
                 </div>
+            )}
+            {!limits && !schemaFailed && (
+                <p role="status" className="text-sm text-muted">
+                    {t('form.schemaLoading')}
+                </p>
             )}
             <div className="flex flex-wrap gap-3">
                 <button type="submit" className={`${BUTTON} min-h-12`} disabled={saving || !limits}>

@@ -54,6 +54,7 @@ const en: typeof de = {
     form: {
         newTitle: 'New survey',
         schemaFailed: 'The rules for surveys could not be loaded.',
+        schemaLoading: 'Loading the rules for surveys …',
         retry: 'Try again',
         editTitle: 'Edit the open round',
         againTitle: 'Send again',
@@ -117,6 +118,8 @@ const en: typeof de = {
         textLabel: "The AI's answer or JSON",
         fileLabel: 'Choose a JSON file',
         take: 'Take it',
+        takeAnyway: 'Take it anyway',
+        fileFailed: 'The file could not be read.',
         unknown: 'Not found: {{names}}',
     },
     errors: {

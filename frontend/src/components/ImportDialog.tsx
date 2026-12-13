@@ -34,6 +34,9 @@ export default function ImportDialog({ people, limits, schemaText, onClose, onIm
     const { t } = useTranslation();
     const [text, setText] = useState('');
     const [errors, setErrors] = useState<ImportError[]>([]);
+    // The last import with limit errors: it can still be taken and fixed in the form, where Save checks it again
+    const [flawed, setFlawed] = useState<ImportResult | null>(null);
+    const [fileFailed, setFileFailed] = useState(false);
     const [copied, setCopied] = useState(false);
     // Without clipboard access (plain http at home, older browsers) the text is shown selected, to copy by hand
     const [manual, setManual] = useState<string | null>(null);
@@ -51,11 +54,20 @@ export default function ImportDialog({ people, limits, schemaText, onClose, onIm
     function take() {
         const result = toFormState(text, people, limits);
         setErrors(result.errors);
-        if (result.errors.length === 0 && result.state) {
-            onImport(result);
-            onClose();
-        }
+        setFlawed(result.state && result.errors.length > 0 ? result : null);
+        if (result.errors.length === 0 && result.state) hand(result);
     }
+
+    function hand(result: ImportResult) {
+        onImport(result);
+        onClose();
+    }
+
+    useEffect(() => {
+        if (!copied) return;
+        const hide = setTimeout(() => setCopied(false), 3000);
+        return () => clearTimeout(hide);
+    }, [copied]);
 
     async function copy() {
         const forAi = `${t('import.instruction')}\n\n${schemaText}`;
@@ -136,16 +148,32 @@ export default function ImportDialog({ people, limits, schemaText, onClose, onIm
                     className="block text-sm"
                     onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) void readText(file).then(setText);
+                        // Cleared, so choosing the same file again (after fixing it) fires a change
+                        e.target.value = '';
+                        if (!file) return;
+                        setFileFailed(false);
+                        readText(file).then(setText, () => setFileFailed(true));
                     }}
                 />
             </div>
+            {fileFailed && (
+                <p role="alert" className={ERROR}>
+                    {t('import.fileFailed')}
+                </p>
+            )}
             {errors.length > 0 && (
-                <ul role="alert" className={`${ERROR} list-inside list-disc`}>
-                    {errors.map((code) => (
-                        <li key={code}>{t(`errors.${code}`, { max: max[code] })}</li>
-                    ))}
-                </ul>
+                <div role="alert" className={`${ERROR} space-y-2`}>
+                    <ul className="list-inside list-disc">
+                        {errors.map((code) => (
+                            <li key={code}>{t(`errors.${code}`, { max: max[code] })}</li>
+                        ))}
+                    </ul>
+                    {flawed && (
+                        <button type="button" className={BUTTON_SECONDARY} onClick={() => hand(flawed)}>
+                            {t('import.takeAnyway')}
+                        </button>
+                    )}
+                </div>
             )}
             <div className="flex flex-wrap gap-3">
                 <button type="button" className={`${BUTTON} min-h-12`} onClick={take}>
