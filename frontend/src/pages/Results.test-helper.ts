@@ -24,9 +24,9 @@ export const results: ResultsOut = {
             submitted: 3,
             total: 4,
             items: [
-                { item_id: 10, text: 'Wandern' },
-                { item_id: 11, text: 'Strand' },
-                { item_id: 12, text: 'Zoo' },
+                { item_id: 10, text: 'Wandern', picture_a: null, picture_b: null, label_a: null, label_b: null },
+                { item_id: 11, text: 'Strand', picture_a: null, picture_b: null, label_a: null, label_b: null },
+                { item_id: 12, text: 'Zoo', picture_a: null, picture_b: null, label_a: null, label_b: null },
             ],
             answers: [
                 answer(lena, 10, 'yes'),
@@ -47,9 +47,9 @@ export const results: ResultsOut = {
             submitted: 1,
             total: 4,
             items: [
-                { item_id: 10, text: 'Wandern' },
-                { item_id: 11, text: 'See' },
-                { item_id: 13, text: 'Kino' },
+                { item_id: 10, text: 'Wandern', picture_a: null, picture_b: null, label_a: null, label_b: null },
+                { item_id: 11, text: 'See', picture_a: null, picture_b: null, label_a: null, label_b: null },
+                { item_id: 13, text: 'Kino', picture_a: null, picture_b: null, label_a: null, label_b: null },
             ],
             answers: [
                 answer(lena, 10, 'yes'),
@@ -92,8 +92,8 @@ export const threeRounds: ResultsOut = {
             submitted: 0,
             total: 4,
             items: [
-                { item_id: 14, text: 'Pizza' },
-                { item_id: 10, text: 'Wandern' },
+                { item_id: 14, text: 'Pizza', picture_a: null, picture_b: null, label_a: null, label_b: null },
+                { item_id: 10, text: 'Wandern', picture_a: null, picture_b: null, label_a: null, label_b: null },
             ],
             answers: [],
         },

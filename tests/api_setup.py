@@ -42,3 +42,36 @@ class World:
 
     def home(self, who):
         return self.call(who, "GET", "/api/home").json()
+
+    def picture(self, who="Admin", color=(200, 60, 40)) -> str:
+        """A generated picture in `who`'s collection (a different colour is a different picture): its id."""
+        import picture_samples
+
+        data = picture_samples.jpeg(color=color)
+        r = self.call(who, "POST", "/api/pictures", files={"file": ("bild.jpg", data, "image/jpeg")})
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    def pictures(self, n, who="Admin") -> list[str]:
+        """n different pictures in `who`'s collection."""
+        return [self.picture(who, color=((10 + 37 * i) % 256, (200 - 15 * i) % 256, (7 * i) % 256)) for i in range(n)]
+
+    def create_pictures(self, pairs, participants=("Lena",), question="Welches gefällt dir besser?", title="Ferien",
+                        author="Admin"):
+        """A picture survey; pairs as (picture_a, picture_b) or (picture_a, picture_b, label_a, label_b)."""
+        body = {
+            "title": title,
+            "kind": "pictures",
+            "question": question,
+            "pairs": [pair_body(p) for p in pairs],
+            "participants": [self.id[n] for n in participants],
+        }
+        r = self.call(author, "POST", "/api/surveys", json=body)
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+
+def pair_body(pair) -> dict:
+    a, b, *labels = pair
+    label_a, label_b = labels or ("", "")
+    return {"picture_a": a, "picture_b": b, "label_a": label_a, "label_b": label_b}

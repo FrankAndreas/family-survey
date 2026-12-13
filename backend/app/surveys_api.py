@@ -1,5 +1,7 @@
 """The survey routes. They only translate: the rules are in surveys.py, who may see what in visibility.py."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -7,7 +9,7 @@ from . import auth, schemas, surveys, visibility
 from .database import get_db
 from .errors import Conflict
 from .models import Survey, User
-from .surveys import ItemText
+from .surveys import ItemText, Pair
 
 router = APIRouter(tags=["surveys"])
 
@@ -65,6 +67,10 @@ def home(viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(g
     )
 
 
+def _pair_fields(ri) -> dict:
+    return {"picture_a": ri.picture_a_id, "picture_b": ri.picture_b_id, "label_a": ri.label_a, "label_b": ri.label_b}
+
+
 def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyView:
     rnd = surveys.current_round(survey)
     is_author = survey.author_id == viewer.id
@@ -72,8 +78,9 @@ def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyVie
     mine = next((s for s in rnd.submissions if s.user_id == viewer.id), None)
     answers = {a.item_id: a.value for a in rnd.answers if a.user_id == viewer.id}
     my_at = mine.submitted_at if mine else None
-    participants = default = None
+    participants = default = only_here = None
     if is_author:
+        only_here = surveys.only_here_pictures(db, survey)
         participants = [
             schemas.ParticipantOut(
                 person=person(p.user),
@@ -87,6 +94,8 @@ def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyVie
     return schemas.SurveyView(
         id=survey.id,
         title=survey.title,
+        kind=survey.kind,
+        question=survey.question,
         author=person(survey.author),
         is_author=is_author,
         is_participant=is_participant,
@@ -101,6 +110,7 @@ def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyVie
                     changed_at=ri.changed_at,
                     previous_text=ri.previous_text,
                     changed_since_my_submit=my_at is not None and ri.changed_at is not None and ri.changed_at > my_at,
+                    **_pair_fields(ri),
                 )
                 for ri in rnd.items
             ],
@@ -109,6 +119,7 @@ def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyVie
         my_submitted_at=my_at,
         participants=participants,
         default_participants=default,
+        only_here_pictures=only_here,
     )
 
 
@@ -120,7 +131,10 @@ def get_survey(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), d
 
 @router.post("/surveys", response_model=schemas.CreatedOut, status_code=201)
 def create(body: schemas.SurveyIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
-    survey = surveys.create_survey(db, viewer.user, body.title, body.items, body.participants)
+    pairs = [Pair(None, p.picture_a, p.picture_b, p.label_a, p.label_b) for p in body.pairs]
+    survey = surveys.create_survey(
+        db, viewer.user, body.title, body.items, body.participants, kind=body.kind, question=body.question, pairs=pairs
+    )
     db.commit()
     return schemas.CreatedOut(id=survey.id)
 
@@ -134,7 +148,22 @@ def edit_round(
 ):
     survey = visibility.load_as_author(db, survey_id, viewer)
     items = None if body.items is None else [ItemText(i.item_id, i.text) for i in body.items]
-    surveys.edit_open_round(db, survey, title=body.title, items=items, add_ids=body.add, remove_ids=body.remove)
+    labels = None
+    if body.labels is not None:
+        labels = {pl.item_id: (pl.label_a, pl.label_b) for pl in body.labels}
+        if len(labels) != len(body.labels):
+            # The same pair twice: not the round's pairs
+            raise Conflict("pictures_fixed_while_open")
+    surveys.edit_open_round(
+        db,
+        survey,
+        title=body.title,
+        items=items,
+        add_ids=body.add,
+        remove_ids=body.remove,
+        question=body.question,
+        labels=labels,
+    )
     db.commit()
     return _view(db, survey, viewer)
 
@@ -153,7 +182,8 @@ def again(
 ):
     survey = visibility.load_as_author(db, survey_id, viewer)
     items = [ItemText(i.item_id, i.text) for i in body.items]
-    surveys.send_again(db, survey, body.title, items, body.participants)
+    pairs = [Pair(p.item_id, p.picture_a, p.picture_b, p.label_a, p.label_b) for p in body.pairs]
+    surveys.send_again(db, survey, body.title, items, body.participants, question=body.question, pairs=pairs)
     db.commit()
     return _view(db, survey, viewer)
 
@@ -180,9 +210,15 @@ def answer(
 
 
 @router.delete("/surveys/{survey_id}", status_code=204)
-def delete(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+def delete(
+    survey_id: str,
+    pictures: Literal["delete"] | None = None,
+    viewer: auth.Viewer = Depends(auth.get_viewer),
+    db: Session = Depends(get_db),
+):
+    """pictures=delete: also the survey's pictures that no other survey uses; without it they all stay."""
     survey = visibility.load_as_author(db, survey_id, viewer)
-    db.delete(survey)
+    surveys.delete(db, survey, with_pictures=pictures == "delete")
     db.commit()
     return Response(status_code=204)
 
@@ -204,7 +240,7 @@ def results(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: 
                 closed_at=rnd.closed_at,
                 submitted=len(rnd.submissions),
                 total=_total(rnd),
-                items=[schemas.ResultItem(item_id=ri.item_id, text=ri.text) for ri in rnd.items],
+                items=[schemas.ResultItem(item_id=ri.item_id, text=ri.text, **_pair_fields(ri)) for ri in rnd.items],
                 answers=[
                     schemas.ResultAnswer(
                         person=person(by_id[a.user_id]),

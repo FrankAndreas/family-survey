@@ -108,3 +108,60 @@ def test_results_never_leak_private_fields(w):
     for doc in (results, view, home):
         assert not {"email", "role", "theme", "language"} & set(keys(doc))
     assert results["rounds"][0]["answers"][0]["person"].keys() == {"id", "name", "color"}
+
+
+# Picture bytes: the owner always; a participant only while the round that uses the picture is open; anyone else 404
+
+
+def picture_status(w, who, pid, thumb=False):
+    r = w.call(who, "GET", f"/api/pictures/{pid}", params={"size": "thumb"} if thumb else None)
+    if r.status_code == 404:
+        assert r.json()["detail"] == "not_found"
+    return r.status_code
+
+
+def test_picture_owner_always_sees_it(w):
+    pid = w.picture()
+    assert picture_status(w, "Admin", pid) == 200
+    other = w.picture(color=(1, 99, 7))
+    sid = w.create_pictures([(pid, other)])
+    w.call("Admin", "POST", f"/api/surveys/{sid}/round/close")
+    assert picture_status(w, "Admin", pid) == picture_status(w, "Admin", pid, thumb=True) == 200
+
+
+def test_picture_participant_sees_it_only_while_open(w):
+    a, b = w.pictures(2)
+    sid = w.create_pictures([(a, b)])
+    assert picture_status(w, "Lena", a) == picture_status(w, "Lena", b, thumb=True) == 200
+    w.call("Admin", "POST", f"/api/surveys/{sid}/round/close")
+    assert picture_status(w, "Lena", a) == picture_status(w, "Lena", b, thumb=True) == 404
+
+
+def test_picture_never_asked_gets_404(w):
+    a, b = w.pictures(2)
+    w.create_pictures([(a, b)])
+    assert picture_status(w, "Tim", a) == picture_status(w, "Tim", a, thumb=True) == 404
+
+
+def test_picture_only_in_the_authors_collection_is_404_for_a_participant(w):
+    a, b, private = w.pictures(3)
+    w.create_pictures([(a, b)])
+    assert picture_status(w, "Lena", private) == picture_status(w, "Lena", private, thumb=True) == 404
+
+
+def test_picture_of_an_earlier_round_is_404_in_the_next(w):
+    a, b, c = w.pictures(3)
+    sid = w.create_pictures([(a, b)], participants=("Lena", "Tim"))
+    w.call("Admin", "POST", f"/api/surveys/{sid}/round/close")
+    item = w.view("Admin", sid).json()["round"]["items"][0]["item_id"]
+    body = {
+        "title": "Ferien",
+        "question": "Welches?",
+        "pairs": [{"item_id": item, "picture_a": a, "picture_b": c, "label_a": "", "label_b": ""}],
+        "participants": [w.id["Tim"]],
+    }
+    assert w.call("Admin", "POST", f"/api/surveys/{sid}/rounds", json=body).status_code == 200
+    assert picture_status(w, "Tim", a) == picture_status(w, "Tim", c) == 200
+    assert picture_status(w, "Tim", b) == 404
+    # Lena is not in round 2: nothing at all
+    assert picture_status(w, "Lena", a) == picture_status(w, "Lena", c) == 404

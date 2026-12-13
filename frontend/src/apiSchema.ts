@@ -92,7 +92,10 @@ export interface paths {
         get: operations["get_survey_api_surveys__survey_id__get"];
         put?: never;
         post?: never;
-        /** Delete */
+        /**
+         * Delete
+         * @description pictures=delete: also the survey's pictures that no other survey uses; without it they all stay.
+         */
         delete: operations["delete_api_surveys__survey_id__delete"];
         options?: never;
         head?: never;
@@ -348,8 +351,18 @@ export interface components {
         AgainIn: {
             /** Title */
             title: string;
-            /** Items */
+            /**
+             * Items
+             * @default []
+             */
             items: components["schemas"]["AgainItemIn"][];
+            /** Question */
+            question?: string | null;
+            /**
+             * Pairs
+             * @default []
+             */
+            pairs: components["schemas"]["AgainPairIn"][];
             /** Participants */
             participants: number[];
         };
@@ -359,6 +372,25 @@ export interface components {
             item_id: number | null;
             /** Text */
             text: string;
+        };
+        /** AgainPairIn */
+        AgainPairIn: {
+            /** Item Id */
+            item_id: number | null;
+            /** Picture A */
+            picture_a: string;
+            /** Picture B */
+            picture_b: string;
+            /**
+             * Label A
+             * @default
+             */
+            label_a: string;
+            /**
+             * Label B
+             * @default
+             */
+            label_b: string;
         };
         /** AnswerIn */
         AnswerIn: {
@@ -478,6 +510,32 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PairIn */
+        PairIn: {
+            /** Picture A */
+            picture_a: string;
+            /** Picture B */
+            picture_b: string;
+            /**
+             * Label A
+             * @default
+             */
+            label_a: string;
+            /**
+             * Label B
+             * @default
+             */
+            label_b: string;
+        };
+        /** PairLabelsIn */
+        PairLabelsIn: {
+            /** Item Id */
+            item_id: number;
+            /** Label A */
+            label_a: string;
+            /** Label B */
+            label_b: string;
+        };
         /** ParticipantOut */
         ParticipantOut: {
             person: components["schemas"]["PersonOut"];
@@ -565,6 +623,14 @@ export interface components {
             item_id: number;
             /** Text */
             text: string;
+            /** Picture A */
+            picture_a: string | null;
+            /** Picture B */
+            picture_b: string | null;
+            /** Label A */
+            label_a: string | null;
+            /** Label B */
+            label_b: string | null;
         };
         /** ResultsOut */
         ResultsOut: {
@@ -577,6 +643,10 @@ export interface components {
             title?: string | null;
             /** Items */
             items?: components["schemas"]["ItemTextIn"][] | null;
+            /** Question */
+            question?: string | null;
+            /** Labels */
+            labels?: components["schemas"]["PairLabelsIn"][] | null;
             /**
              * Add
              * @default []
@@ -598,6 +668,14 @@ export interface components {
             changed_at: string | null;
             /** Previous Text */
             previous_text: string | null;
+            /** Picture A */
+            picture_a: string | null;
+            /** Picture B */
+            picture_b: string | null;
+            /** Label A */
+            label_a: string | null;
+            /** Label B */
+            label_b: string | null;
             /** Changed Since My Submit */
             changed_since_my_submit: boolean;
         };
@@ -639,17 +717,37 @@ export interface components {
         SurveyIn: {
             /** Title */
             title: string;
-            /** Items */
+            /** @default yes_no */
+            kind: components["schemas"]["SurveyKind"];
+            /**
+             * Items
+             * @default []
+             */
             items: string[];
+            /** Question */
+            question?: string | null;
+            /**
+             * Pairs
+             * @default []
+             */
+            pairs: components["schemas"]["PairIn"][];
             /** Participants */
             participants: number[];
         };
+        /**
+         * SurveyKind
+         * @enum {string}
+         */
+        SurveyKind: "yes_no" | "pictures";
         /** SurveyView */
         SurveyView: {
             /** Id */
             id: string;
             /** Title */
             title: string;
+            kind: components["schemas"]["SurveyKind"];
+            /** Question */
+            question: string | null;
             author: components["schemas"]["PersonOut"];
             /** Is Author */
             is_author: boolean;
@@ -666,6 +764,8 @@ export interface components {
             participants: components["schemas"]["ParticipantOut"][] | null;
             /** Default Participants */
             default_participants: number[] | null;
+            /** Only Here Pictures */
+            only_here_pictures: number | null;
         };
         /** ToAnswer */
         ToAnswer: {
@@ -822,7 +922,9 @@ export interface operations {
     };
     delete_api_surveys__survey_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                pictures?: "delete" | null;
+            };
             header?: never;
             path: {
                 survey_id: string;

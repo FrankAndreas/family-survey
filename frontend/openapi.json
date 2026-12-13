@@ -141,6 +141,7 @@
           "surveys"
         ],
         "summary": "Delete",
+        "description": "pictures=delete: also the survey's pictures that no other survey uses; without it they all stay.",
         "operationId": "delete_api_surveys__survey_id__delete",
         "parameters": [
           {
@@ -150,6 +151,23 @@
             "schema": {
               "type": "string",
               "title": "Survey Id"
+            }
+          },
+          {
+            "name": "pictures",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "delete",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pictures"
             }
           }
         ],
@@ -838,7 +856,27 @@
               "$ref": "#/components/schemas/AgainItemIn"
             },
             "type": "array",
-            "title": "Items"
+            "title": "Items",
+            "default": []
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/AgainPairIn"
+            },
+            "type": "array",
+            "title": "Pairs",
+            "default": []
           },
           "participants": {
             "items": {
@@ -851,7 +889,6 @@
         "type": "object",
         "required": [
           "title",
-          "items",
           "participants"
         ],
         "title": "AgainIn"
@@ -880,6 +917,46 @@
           "text"
         ],
         "title": "AgainItemIn"
+      },
+      "AgainPairIn": {
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "picture_a": {
+            "type": "string",
+            "title": "Picture A"
+          },
+          "picture_b": {
+            "type": "string",
+            "title": "Picture B"
+          },
+          "label_a": {
+            "type": "string",
+            "title": "Label A",
+            "default": ""
+          },
+          "label_b": {
+            "type": "string",
+            "title": "Label B",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "picture_a",
+          "picture_b"
+        ],
+        "title": "AgainPairIn"
       },
       "AnswerIn": {
         "properties": {
@@ -1199,6 +1276,57 @@
         ],
         "title": "Mine"
       },
+      "PairIn": {
+        "properties": {
+          "picture_a": {
+            "type": "string",
+            "title": "Picture A"
+          },
+          "picture_b": {
+            "type": "string",
+            "title": "Picture B"
+          },
+          "label_a": {
+            "type": "string",
+            "title": "Label A",
+            "default": ""
+          },
+          "label_b": {
+            "type": "string",
+            "title": "Label B",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "picture_a",
+          "picture_b"
+        ],
+        "title": "PairIn"
+      },
+      "PairLabelsIn": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "label_a": {
+            "type": "string",
+            "title": "Label A"
+          },
+          "label_b": {
+            "type": "string",
+            "title": "Label B"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "label_a",
+          "label_b"
+        ],
+        "title": "PairLabelsIn"
+      },
       "ParticipantOut": {
         "properties": {
           "person": {
@@ -1424,12 +1552,60 @@
           "text": {
             "type": "string",
             "title": "Text"
+          },
+          "picture_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture A"
+          },
+          "picture_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture B"
+          },
+          "label_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label A"
+          },
+          "label_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label B"
           }
         },
         "type": "object",
         "required": [
           "item_id",
-          "text"
+          "text",
+          "picture_a",
+          "picture_b",
+          "label_a",
+          "label_b"
         ],
         "title": "ResultItem"
       },
@@ -1475,6 +1651,31 @@
               }
             ],
             "title": "Items"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PairLabelsIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels"
           },
           "add": {
             "items": {
@@ -1529,6 +1730,50 @@
             ],
             "title": "Previous Text"
           },
+          "picture_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture A"
+          },
+          "picture_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture B"
+          },
+          "label_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label A"
+          },
+          "label_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label B"
+          },
           "changed_since_my_submit": {
             "type": "boolean",
             "title": "Changed Since My Submit"
@@ -1540,6 +1785,10 @@
           "text",
           "changed_at",
           "previous_text",
+          "picture_a",
+          "picture_b",
+          "label_a",
+          "label_b",
           "changed_since_my_submit"
         ],
         "title": "RoundItemOut"
@@ -1648,12 +1897,36 @@
             "type": "string",
             "title": "Title"
           },
+          "kind": {
+            "$ref": "#/components/schemas/SurveyKind",
+            "default": "yes_no"
+          },
           "items": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Items"
+            "title": "Items",
+            "default": []
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/PairIn"
+            },
+            "type": "array",
+            "title": "Pairs",
+            "default": []
           },
           "participants": {
             "items": {
@@ -1666,10 +1939,17 @@
         "type": "object",
         "required": [
           "title",
-          "items",
           "participants"
         ],
         "title": "SurveyIn"
+      },
+      "SurveyKind": {
+        "type": "string",
+        "enum": [
+          "yes_no",
+          "pictures"
+        ],
+        "title": "SurveyKind"
       },
       "SurveyView": {
         "properties": {
@@ -1680,6 +1960,20 @@
           "title": {
             "type": "string",
             "title": "Title"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SurveyKind"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
           },
           "author": {
             "$ref": "#/components/schemas/PersonOut"
@@ -1748,12 +2042,25 @@
               }
             ],
             "title": "Default Participants"
+          },
+          "only_here_pictures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only Here Pictures"
           }
         },
         "type": "object",
         "required": [
           "id",
           "title",
+          "kind",
+          "question",
           "author",
           "is_author",
           "is_participant",
@@ -1761,7 +2068,8 @@
           "my_answers",
           "my_submitted_at",
           "participants",
-          "default_participants"
+          "default_participants",
+          "only_here_pictures"
         ],
         "title": "SurveyView"
       },
