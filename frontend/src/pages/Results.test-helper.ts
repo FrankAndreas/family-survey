@@ -99,3 +99,9 @@ export const threeRounds: ResultsOut = {
         },
     ],
 };
+
+// Admin left the app but had submitted before: counted as submitted, listed as such
+export const openViewInactiveSubmitted: SurveyView = {
+    ...openView,
+    participants: openView.participants!.map((p) => (p.person.id === admin.id ? { ...p, submitted: true } : p)),
+};
