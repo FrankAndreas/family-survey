@@ -47,3 +47,12 @@ export const againBody = {
     ],
     participants: [2, 3],
 };
+
+// The same survey as a participant gets it: no lists of people
+export const participantOnly = (view: SurveyView): SurveyView => ({
+    ...view,
+    is_author: false,
+    is_participant: true,
+    participants: null,
+    default_participants: null,
+});
