@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../i18n';
+import * as surveys from '../surveys';
+import { failure } from './Answer.test-helper';
+import SurveyForm from './SurveyForm';
+import { againBody, closed, newBody, open, people } from './SurveyForm.test-helper';
+
+vi.mock('../surveys', async (original) => ({
+    ...(await original<typeof import('../surveys')>()),
+    getSurvey: vi.fn(),
+    getPeople: vi.fn(),
+    createSurvey: vi.fn(),
+    editRound: vi.fn(),
+    sendAgain: vi.fn(),
+}));
+const getSurvey = vi.mocked(surveys.getSurvey);
+const createSurvey = vi.mocked(surveys.createSurvey);
+const editRound = vi.mocked(surveys.editRound);
+const sendAgain = vi.mocked(surveys.sendAgain);
+
+beforeAll(() => i18n.changeLanguage('de'));
+beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(surveys.getPeople).mockResolvedValue(people);
+});
+
+function show(path: string) {
+    const router = createMemoryRouter(
+        [
+            { path: '/new', element: <SurveyForm /> },
+            { path: '/s/:id/edit', element: <SurveyForm /> },
+            { path: '/s/:id/again', element: <SurveyForm /> },
+            { path: '/s/:id/results', element: null },
+            { path: '/', element: null },
+        ],
+        { initialEntries: [path] },
+    );
+    render(<RouterProvider router={router} />);
+    return router;
+}
+const chip = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
+
+describe('edit mode', () => {
+    beforeEach(() => getSurvey.mockResolvedValue(open));
+
+    it('add, remove and reorder are disabled, with the hint', async () => {
+        show('/s/s1/edit');
+        await screen.findByDisplayValue('Wandern');
+        expect(screen.getByRole('button', { name: /Punkt hinzufügen/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Punkt 1 entfernen' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Punkt 1 nach unten' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Punkt 2 nach oben' })).toBeDisabled();
+        expect(screen.getByText('Neue oder entfernte Punkte gelten ab der nächsten Runde')).toBeInTheDocument();
+    });
+
+    it('a participant who submitted cannot be unticked, one who did not can', async () => {
+        const user = userEvent.setup();
+        show('/s/s1/edit');
+        await screen.findByDisplayValue('Wandern');
+        expect(chip('Lena')).toBeDisabled();
+        expect(chip('Lena')).toHaveAttribute('aria-pressed', 'true');
+        await user.click(chip('Mia'));
+        expect(chip('Mia')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('rewording an item that 2 people answered says so; an unchanged one does not', async () => {
+        const user = userEvent.setup();
+        show('/s/s1/edit');
+        const field = await screen.findByDisplayValue('Wandern');
+        expect(screen.queryByText(/schon geantwortet/)).not.toBeInTheDocument();
+        await user.type(field, ' im Wald');
+        expect(screen.getByText('2 haben schon geantwortet. Sie werden gebeten, nochmals zu prüfen.')).toBeInTheDocument();
+        expect(screen.getAllByText(/schon geantwortet/)).toHaveLength(1);
+    });
+
+    it('saves only what changed and goes to the results', async () => {
+        editRound.mockResolvedValue(open);
+        const user = userEvent.setup();
+        const router = show('/s/s1/edit');
+        await screen.findByDisplayValue('Wandern');
+        await user.click(chip('Mia'));
+        await user.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+        expect(editRound).toHaveBeenCalledWith('s1', { add: [], remove: [4] });
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+
+    it('a closed round goes to the results', async () => {
+        getSurvey.mockResolvedValue(closed);
+        const router = show('/s/s1/edit');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+
+    it('a backend refusal is shown with its text', async () => {
+        editRound.mockRejectedValue(failure(409, 'participant_has_submitted'));
+        const user = userEvent.setup();
+        show('/s/s1/edit');
+        await screen.findByDisplayValue('Wandern');
+        await user.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Wer schon abgeschickt hat');
+    });
+});
+
+describe('people chips', () => {
+    it('show the person colour as a dot next to the name', async () => {
+        show('/new');
+        await screen.findByRole('button', { name: /Lena/ });
+        const dot = within(chip('Lena')).getByTestId('person-dot');
+        expect(dot).toHaveStyle({ backgroundColor: '#f472b6' });
+    });
+});
+
+describe('new mode', () => {
+    it('starts with the author unticked, shows what is missing, then saves', async () => {
+        createSurvey.mockResolvedValue('n1');
+        const user = userEvent.setup();
+        const router = show('/new');
+        await screen.findByRole('button', { name: /Admin/ });
+        expect(chip('Admin')).toHaveAttribute('aria-pressed', 'false');
+        await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Bitte gib einen Titel ein.');
+        expect(alert).toHaveTextContent('Ein Punkt ist leer.');
+        expect(alert).toHaveTextContent('Wähle mindestens eine Person aus.');
+        expect(createSurvey).not.toHaveBeenCalled();
+
+        await user.type(screen.getByLabelText('Titel'), 'Ferien');
+        await user.type(screen.getByLabelText('Punkt 1'), 'Meer');
+        await user.click(screen.getByRole('button', { name: /Punkt hinzufügen/ }));
+        await user.type(screen.getByLabelText('Punkt 2'), 'Berge');
+        await user.click(screen.getByRole('button', { name: 'Punkt 2 nach oben' }));
+        await user.click(chip('Lena'));
+        await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
+        expect(createSurvey).toHaveBeenCalledWith(newBody);
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1/results'));
+    });
+});
+
+describe('again mode', () => {
+    it('on a closed round starts from the default participants and sends item ids', async () => {
+        getSurvey.mockResolvedValue({ ...closed, default_participants: [2, 3] });
+        sendAgain.mockResolvedValue(open);
+        const user = userEvent.setup();
+        show('/s/s1/again');
+        await screen.findByDisplayValue('Wandern');
+        expect(chip('Mia')).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByRole('button', { name: /Punkt hinzufügen/ })).toBeEnabled();
+        await user.click(screen.getByRole('button', { name: /Punkt hinzufügen/ }));
+        await user.type(screen.getByLabelText('Punkt 3'), 'Museum');
+        await user.click(screen.getByRole('button', { name: 'Neue Runde starten' }));
+        expect(sendAgain).toHaveBeenCalledWith('s1', againBody);
+    });
+
+    it('on an open round goes to the results', async () => {
+        getSurvey.mockResolvedValue(open);
+        const router = show('/s/s1/again');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+});

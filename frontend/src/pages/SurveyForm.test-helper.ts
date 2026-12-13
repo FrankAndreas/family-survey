@@ -1,0 +1,49 @@
+import type { PersonOut, SurveyView } from '../surveys';
+
+// Test data lives in a .ts file: check-texts reads every .tsx for texts outside the locales, and names are data
+export const people: PersonOut[] = [
+    { id: 1, name: 'Admin', color: '#38bdf8' },
+    { id: 2, name: 'Lena', color: '#f472b6' },
+    { id: 3, name: 'Tim', color: '#34d399' },
+    { id: 4, name: 'Mia', color: '#fbbf24' },
+];
+const by = (id: number) => people.find((p) => p.id === id)!;
+
+export const open: SurveyView = {
+    id: 's1',
+    title: 'Wochenende',
+    author: by(1),
+    is_author: true,
+    is_participant: false,
+    round: {
+        number: 1,
+        opened_at: '2026-12-01T10:00:00Z',
+        closed_at: null,
+        items: [
+            { item_id: 10, text: 'Wandern', changed_at: null, previous_text: null, changed_since_my_submit: false },
+            { item_id: 11, text: 'See', changed_at: null, previous_text: null, changed_since_my_submit: false },
+        ],
+    },
+    my_answers: null,
+    my_submitted_at: null,
+    participants: [
+        { person: by(2), active: true, submitted: true, needs_check: false },
+        { person: by(3), active: true, submitted: true, needs_check: false },
+        { person: by(4), active: true, submitted: false, needs_check: false },
+    ],
+    default_participants: [2, 3, 4],
+};
+
+export const closed: SurveyView = { ...open, round: { ...open.round, closed_at: '2026-12-02T10:00:00Z' } };
+
+// What the forms in the tests send
+export const newBody = { title: 'Ferien', items: ['Berge', 'Meer'], participants: [2] };
+export const againBody = {
+    title: 'Wochenende',
+    items: [
+        { item_id: 10, text: 'Wandern' },
+        { item_id: 11, text: 'See' },
+        { item_id: null, text: 'Museum' },
+    ],
+    participants: [2, 3],
+};
