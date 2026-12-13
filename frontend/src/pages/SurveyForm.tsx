@@ -4,12 +4,14 @@ import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams } from 
 import { errorMessage, errorStatus } from '../api';
 import ItemListEditor from '../components/ItemListEditor';
 import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
-import { MAX_ITEM, MAX_ITEMS, MAX_TITLE, answeredCount, initialState, toBody, validate, type FormError, type FormState, type Mode } from '../surveyForm';
+import { answeredCount, initialState, toBody, validate, type FormError, type FormState, type Mode } from '../surveyForm';
+import { loadSchema, type Limits } from '../surveySchema';
 import { createSurvey, editRound, getPeople, getSurvey, sendAgain, type PersonOut, type SurveyView } from '../surveys';
 import { BUTTON, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
 
-// The number a code's text names (errors.<code> uses {{max}})
-const MAX_OF: Partial<Record<FormError, number>> = { title_too_long: MAX_TITLE, item_too_long: MAX_ITEM, too_many_items: MAX_ITEMS };
+// The number a code's text names (errors.<code> uses {{max}}), from the served limits
+const maxOf = (code: FormError, limits: Limits | null): number | undefined =>
+    ({ title_too_long: limits?.maxTitle, item_too_long: limits?.maxItem, too_many_items: limits?.maxItems })[code as string];
 
 function modeOf(pathname: string): Mode {
     if (pathname.endsWith('/edit')) return 'edit';
@@ -31,6 +33,10 @@ export default function SurveyForm() {
     const [problems, setProblems] = useState<FormError[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    // The limits come from the backend's schema; until they're here Save waits, so no form skips its checks
+    const [limits, setLimits] = useState<Limits | null>(null);
+    const [schemaFailed, setSchemaFailed] = useState(false);
+    const [schemaTry, setSchemaTry] = useState(0);
     // Set once saved: the way to the results is not "leaving with unsaved changes"
     const done = useRef(false);
 
@@ -54,6 +60,16 @@ export default function SurveyForm() {
             current = false;
         };
     }, [id, mode]);
+
+    useEffect(() => {
+        let current = true;
+        loadSchema()
+            .then((loaded) => current && setLimits(loaded.limits))
+            .catch(() => current && setSchemaFailed(true));
+        return () => {
+            current = false;
+        };
+    }, [schemaTry]);
 
     const dirty = state !== null && JSON.stringify(state) !== start;
     const blocker = useBlocker(({ currentLocation, nextLocation }) => !done.current && dirty && currentLocation.pathname !== nextLocation.pathname);
@@ -108,7 +124,8 @@ export default function SurveyForm() {
     };
 
     async function save() {
-        const found = validate(state!);
+        if (!limits) return;
+        const found = validate(state!, limits);
         setProblems(found);
         setError(null);
         if (found.length > 0) return;
@@ -150,6 +167,7 @@ export default function SurveyForm() {
                 <ItemListEditor
                     items={state.items}
                     fixed={mode === 'edit'}
+                    maxItems={limits?.maxItems ?? null}
                     answeredAfterChange={answeredAfterChange}
                     onChange={(items) => setState({ ...state, items })}
                 />
@@ -161,7 +179,7 @@ export default function SurveyForm() {
             {problems.length > 0 && (
                 <ul role="alert" className={`${ERROR} list-inside list-disc`}>
                     {problems.map((code) => (
-                        <li key={code}>{t(`errors.${code}`, { max: MAX_OF[code] })}</li>
+                        <li key={code}>{t(`errors.${code}`, { max: maxOf(code, limits) })}</li>
                     ))}
                 </ul>
             )}
@@ -170,8 +188,19 @@ export default function SurveyForm() {
                     {error}
                 </p>
             )}
+            {schemaFailed && (
+                <div role="alert" className={`${ERROR} flex flex-wrap items-center gap-3`}>
+                    <span>{t('form.schemaFailed')}</span>
+                    <button type="button" className={BUTTON_SECONDARY} onClick={() => {
+                            setSchemaFailed(false);
+                            setSchemaTry((n) => n + 1);
+                        }}>
+                        {t('form.retry')}
+                    </button>
+                </div>
+            )}
             <div className="flex flex-wrap gap-3">
-                <button type="submit" className={`${BUTTON} min-h-12`} disabled={saving}>
+                <button type="submit" className={`${BUTTON} min-h-12`} disabled={saving || !limits}>
                     {t(saving ? 'form.saving' : label)}
                 </button>
                 <Link to={view ? `/s/${view.id}/results` : '/'} className={`${BUTTON_SECONDARY} min-h-12`}>

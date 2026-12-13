@@ -53,6 +53,8 @@ const en: typeof de = {
     },
     form: {
         newTitle: 'New survey',
+        schemaFailed: 'The rules for surveys could not be loaded.',
+        retry: 'Try again',
         editTitle: 'Edit the open round',
         againTitle: 'Send again',
         title: 'Title',

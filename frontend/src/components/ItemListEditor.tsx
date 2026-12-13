@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { MAX_ITEMS, newItem, type FormItem } from '../surveyForm';
+import { newItem, type FormItem } from '../surveyForm';
 import { BUTTON_SECONDARY, INPUT } from '../ui';
 
 type Props = {
@@ -7,13 +7,15 @@ type Props = {
     onChange: (items: FormItem[]) => void;
     // The open round: items can be reworded, but not added, removed or moved
     fixed?: boolean;
+    // From the served schema; null while it loads (adding waits, as Save does)
+    maxItems: number | null;
     // How many have already answered an item whose wording changed (0: no hint)
     answeredAfterChange?: (item: FormItem) => number;
 };
 
 const SMALL = `${BUTTON_SECONDARY} !px-3 min-h-11`;
 
-export default function ItemListEditor({ items, onChange, fixed = false, answeredAfterChange }: Props) {
+export default function ItemListEditor({ items, onChange, fixed = false, maxItems, answeredAfterChange }: Props) {
     const { t } = useTranslation();
     const set = (key: string, text: string) => onChange(items.map((i) => (i.key === key ? { ...i, text } : i)));
     const move = (from: number, by: number) => {
@@ -55,7 +57,7 @@ export default function ItemListEditor({ items, onChange, fixed = false, answere
                     );
                 })}
             </ul>
-            <button type="button" className={BUTTON_SECONDARY} disabled={fixed || items.length >= MAX_ITEMS} onClick={() => onChange([...items, newItem()])}>
+            <button type="button" className={BUTTON_SECONDARY} disabled={fixed || maxItems === null || items.length >= maxItems} onClick={() => onChange([...items, newItem()])}>
                 + {t('form.addItem')}
             </button>
             {fixed && <p className="text-sm text-muted">{t('form.fixedHint')}</p>}
