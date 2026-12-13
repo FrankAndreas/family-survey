@@ -40,6 +40,9 @@ export default function ComparisonTable({ rounds, rows }: Props) {
                                 <th key={round.number} scope="col" className="min-w-28 p-3 text-center font-medium">
                                     {t('results.roundHeading', { round: round.number })}
                                     <span className="block text-xs font-normal text-muted">{formatMoment(round.opened_at)}</span>
+                                    <span className="block text-xs font-normal text-muted">
+                                        {t('results.progress', { submitted: round.submitted, total: round.total })}
+                                    </span>
                                 </th>
                             ))}
                         </tr>

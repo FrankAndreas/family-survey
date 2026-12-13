@@ -108,9 +108,10 @@ export default function Results() {
             </div>
             {isOpen && participants.length > 0 && (
                 <div className={`${CARD} space-y-3`}>
-                    <NameList label={t('results.submitted')} icon="✓" people={active.filter((p) => p.submitted)} />
+                    {/* Someone who left the app after submitting still counts in the header, so they stay under ✓ */}
+                    <NameList label={t('results.submitted')} icon="✓" people={participants.filter((p) => p.submitted)} />
                     <NameList label={t('results.waiting')} icon="…" people={active.filter((p) => !p.submitted)} />
-                    <NameList label={t('results.inactive')} icon="–" people={participants.filter((p) => !p.active)} />
+                    <NameList label={t('results.inactive')} icon="–" people={participants.filter((p) => !p.active && !p.submitted)} />
                 </div>
             )}
             {error && (
@@ -157,7 +158,7 @@ function NameList({ label, icon, people }: { label: string; icon: string; people
                 {label}
             </h2>
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                {people.map(({ person, needs_check }) => (
+                {people.map(({ person, needs_check, active }) => (
                     <li key={person.id} className="flex items-center gap-2">
                         <span
                             aria-hidden
@@ -165,6 +166,7 @@ function NameList({ label, icon, people }: { label: string; icon: string; people
                             style={person.color ? { backgroundColor: person.color } : undefined}
                         />
                         <span>{person.name}</span>
+                        {!active && <span className="text-sm text-muted">{t('results.inactiveNote')}</span>}
                         {needs_check && (
                             <span className="text-sm text-muted">
                                 <span aria-hidden>! </span>

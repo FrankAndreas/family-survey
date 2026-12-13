@@ -7,7 +7,7 @@ import i18n from '../i18n';
 import * as surveys from '../surveys';
 import Results from './Results';
 import { failure } from './Answer.test-helper';
-import { closedResults, closedView, openView, results } from './Results.test-helper';
+import { closedResults, closedView, openView, openViewInactiveSubmitted, results } from './Results.test-helper';
 
 vi.mock('../surveys', async (original) => ({
     ...(await original<typeof import('../surveys')>()),
@@ -50,7 +50,7 @@ describe('results page', () => {
     it('open round: who has submitted and who has not, with Schliessen and Bearbeiten', async () => {
         open();
         show();
-        expect(await screen.findByText('1 von 4 abgeschickt')).toBeInTheDocument();
+        expect(await screen.findByText('1 von 4 abgeschickt', { selector: 'span:not(.block)' })).toBeInTheDocument();
         const done = screen.getByRole('group', { name: 'abgeschickt' });
         expect(within(done).getByText('Lena')).toBeInTheDocument();
         const waiting = screen.getByRole('group', { name: 'noch offen' });
@@ -62,6 +62,25 @@ describe('results page', () => {
         expect(screen.getByRole('button', { name: 'Schliessen' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Bearbeiten' })).toHaveAttribute('href', '/s/s1/edit');
         expect(screen.queryByRole('link', { name: 'Nochmals senden' })).not.toBeInTheDocument();
+    });
+
+    it('an inactive person who submitted is listed as submitted with a note, not under "nicht mehr in der App"', async () => {
+        getSurvey.mockResolvedValue(openViewInactiveSubmitted);
+        getResults.mockResolvedValue(results);
+        show();
+        const done = await screen.findByRole('group', { name: 'abgeschickt' });
+        expect(within(done).getByText('Admin')).toBeInTheDocument();
+        expect(within(done).getByText(/nicht mehr in der App/)).toBeInTheDocument();
+        expect(screen.queryByRole('group', { name: 'nicht mehr in der App' })).not.toBeInTheDocument();
+    });
+
+    it('each round column says how many submitted', async () => {
+        open();
+        show();
+        await screen.findByText('Kino');
+        const table = screen.getByRole('table');
+        expect(within(within(table).getByRole('columnheader', { name: /Runde 1/ })).getByText('3 von 4 abgeschickt')).toBeInTheDocument();
+        expect(within(within(table).getByRole('columnheader', { name: /Runde 2/ })).getByText('1 von 4 abgeschickt')).toBeInTheDocument();
     });
 
     it('Schliessen closes the round and reloads', async () => {
@@ -81,7 +100,7 @@ describe('results page', () => {
         expect(await screen.findByRole('link', { name: 'Nochmals senden' })).toHaveAttribute('href', '/s/s1/again');
         expect(screen.queryByRole('button', { name: 'Schliessen' })).not.toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Bearbeiten' })).not.toBeInTheDocument();
-        expect(screen.getByText('3 von 4 abgeschickt')).toBeInTheDocument();
+        expect(screen.getByText('3 von 4 abgeschickt', { selector: 'span:not(.block)' })).toBeInTheDocument();
     });
 
     it('shows counts per cell, a dash where the item was not in the round, and scrolls to the newest round', async () => {
