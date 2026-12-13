@@ -14,6 +14,9 @@ default, English per person.
   join). Rewording an item while a round is open asks those who already answered to check it again.
 - **Results** for the author: who has answered, and a comparison table (items as rows, rounds as columns, counts of
   yes · maybe · no, names on tap). Others see only their own answers; a survey is invisible to people it wasn't asked of.
+- **Import from the family chat**: "Copy for the AI" puts instructions and the JSON Schema (served at
+  `/api/survey-schema`, generated from the backend's limits) on the clipboard; paste the AI's answer into "Import
+  JSON" and the new survey's form is filled to check and save. The schema can also be downloaded.
 - Phone first: big buttons, the comparison table scrolls sideways with the item column fixed, three themes, German and English per person.
 
 The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-family-survey-design.md).

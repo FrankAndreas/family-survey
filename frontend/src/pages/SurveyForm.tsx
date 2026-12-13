@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { errorMessage, errorStatus } from '../api';
+import ImportDialog from '../components/ImportDialog';
 import ItemListEditor from '../components/ItemListEditor';
 import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
 import { answeredCount, initialState, toBody, validate, type FormError, type FormState, type Mode } from '../surveyForm';
@@ -35,6 +36,10 @@ export default function SurveyForm() {
     const [saving, setSaving] = useState(false);
     // The limits come from the backend's schema; until they're here Save waits, so no form skips its checks
     const [limits, setLimits] = useState<Limits | null>(null);
+    const [schemaText, setSchemaText] = useState('');
+    const [importing, setImporting] = useState(false);
+    // Names from an import that match nobody in the app, shown above the people
+    const [unknownNames, setUnknownNames] = useState<string[]>([]);
     const [schemaFailed, setSchemaFailed] = useState(false);
     const [schemaTry, setSchemaTry] = useState(0);
     // Set once saved: the way to the results is not "leaving with unsaved changes"
@@ -64,7 +69,11 @@ export default function SurveyForm() {
     useEffect(() => {
         let current = true;
         loadSchema()
-            .then((loaded) => current && setLimits(loaded.limits))
+            .then((loaded) => {
+                if (!current) return;
+                setLimits(loaded.limits);
+                setSchemaText(loaded.text);
+            })
             .catch(() => current && setSchemaFailed(true));
         return () => {
             current = false;
@@ -155,7 +164,27 @@ export default function SurveyForm() {
                 void save();
             }}
         >
-            <h1 className="text-2xl font-bold">{t(heading)}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-bold">{t(heading)}</h1>
+                {mode === 'new' && (
+                    <button type="button" className={BUTTON_SECONDARY} disabled={!limits} onClick={() => setImporting(true)}>
+                        {t('import.open')}
+                    </button>
+                )}
+            </div>
+            {importing && limits && (
+                <ImportDialog
+                    people={people}
+                    limits={limits}
+                    schemaText={schemaText}
+                    onClose={() => setImporting(false)}
+                    onImport={(result) => {
+                        if (result.state) setState(result.state);
+                        setUnknownNames(result.unknownNames);
+                        setProblems([]);
+                    }}
+                />
+            )}
             <div className="space-y-1">
                 <label htmlFor="survey-title" className="font-medium">
                     {t('form.title')}
@@ -174,6 +203,7 @@ export default function SurveyForm() {
             </fieldset>
             <fieldset className="space-y-2">
                 <legend className="font-medium">{t('form.people')}</legend>
+                {unknownNames.length > 0 && <p className="text-sm text-warning">{t('import.unknown', { names: unknownNames.join(', ') })}</p>}
                 <PeoplePicker people={choosable} selected={state.participants} onChange={(participants) => setState({ ...state, participants })} />
             </fieldset>
             {problems.length > 0 && (
