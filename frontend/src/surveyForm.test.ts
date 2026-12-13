@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answeredCount, initialState, toBody, validate, type FormState } from './surveyForm';
+import { answeredCount, initialState, toBody, toDraftBody, validate, validateDraft, type FormState } from './surveyForm';
 import type { SurveyView } from './surveys';
 import { LIMITS } from './surveySchema.test-helper';
 import { PICTURE_LIMITS } from './pictures.test-helper';
@@ -294,4 +294,46 @@ describe('picture surveys: editing and sending again', () => {
             participants: [2, 3, 4],
         });
     });
+});
+
+describe('validateDraft', () => {
+    const draft = (patch: Partial<FormState>) => validateDraft({ ...valid, ...patch }, LIMITS, PICTURE_LIMITS);
+    it('an empty form can be saved', () => expect(draft({ title: '', items: [], participants: [] })).toEqual([]));
+    it('blank items and no people are fine', () => expect(validateDraft({ ...withItems(['Meer', '', ' ']), participants: [] }, LIMITS)).toEqual([]));
+    it('flags what breaks a limit', () => {
+        expect(draft({ title: 'x'.repeat(LIMITS.maxTitle + 1) })).toEqual(['title_too_long']);
+        expect(validateDraft(withItems(Array.from({ length: LIMITS.maxItems + 1 }, (_, i) => `P${i}`)), LIMITS)).toEqual(['too_many_items']);
+        expect(validateDraft(withItems(['Meer', ' meer']), LIMITS)).toEqual(['items_duplicate']);
+        expect(validateDraft(withItems(['x'.repeat(LIMITS.maxItem + 1)]), LIMITS)).toEqual(['item_too_long']);
+    });
+    it('a pair with one picture is fine, an empty question too', () =>
+        expect(validateDraft(pictures({ question: '', pairs: [pairOf('p1', null)] }), LIMITS, PICTURE_LIMITS)).toEqual([]));
+    it('too many pairs is flagged', () => {
+        const many = Array.from({ length: PICTURE_LIMITS.max_pairs + 1 }, (_, i) => pairOf(`a${i}`, `b${i}`));
+        expect(validateDraft(pictures({ pairs: many }), LIMITS, PICTURE_LIMITS)).toEqual(['too_many_pairs']);
+    });
+});
+
+describe('toDraftBody', () => {
+    it('yes/no: trimmed texts, no people', () =>
+        expect(toDraftBody(withItems([' Meer ', '']))).toEqual({ title: 'Ferien', kind: 'yes_no', items: ['Meer', ''], question: null, pairs: [] }));
+    it('pictures: a pair with one picture keeps the other empty', () =>
+        expect(toDraftBody(pictures({ pairs: [pairOf('p1', null)] }))).toEqual({
+            title: 'Ferien',
+            kind: 'pictures',
+            items: [],
+            question: 'Welches?',
+            pairs: [{ picture_a: 'p1', picture_b: null, label_a: '', label_b: '' }],
+        }));
+});
+
+describe('initialState for a draft', () => {
+    const empty = { ...view, draft: true, participants: [], default_participants: [], round: { ...view.round, opened_at: null, items: [] } };
+    it('an empty draft gets one empty row to type into', () => {
+        const state = initialState('draft', empty);
+        expect(state.items).toHaveLength(1);
+        expect(state.participants).toEqual([]);
+    });
+    it('an empty picture draft gets one empty pair', () =>
+        expect(initialState('draft', { ...empty, kind: 'pictures', question: '' }).pairs).toHaveLength(1));
 });

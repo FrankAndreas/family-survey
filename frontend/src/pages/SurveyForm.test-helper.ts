@@ -61,3 +61,16 @@ export const participantOnly = (view: SurveyView): SurveyView => ({
     participants: null,
     default_participants: null,
 });
+
+// A draft: not sent, nobody in it, one item so far, no title yet
+export const draftView: SurveyView = {
+    ...open,
+    id: 'd1',
+    title: '',
+    draft: true,
+    only_here_pictures: 0,
+    round: { ...open.round, opened_at: null, items: [open.round.items[0]] },
+    participants: [],
+    default_participants: [],
+};
+export const DRAFT_TITLE = 'Ausflug';

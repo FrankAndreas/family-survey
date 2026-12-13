@@ -36,6 +36,7 @@ const router = createBrowserRouter([
             { path: 'new', element: <SurveyForm /> },
             { path: 's/:id/edit', element: <SurveyForm /> },
             { path: 's/:id/again', element: <SurveyForm /> },
+            { path: 's/:id/draft', element: <SurveyForm /> },
         ],
     },
     { path: '*', element: <Navigate to="/" replace /> },

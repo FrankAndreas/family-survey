@@ -5,6 +5,7 @@ import type { Schemas } from './apiTypes';
 export type HomeOut = Schemas['HomeOut'];
 export type SurveyView = Schemas['SurveyView'];
 export type SurveyIn = Schemas['SurveyIn'];
+export type DraftIn = Schemas['DraftIn'];
 export type RoundItemOut = Schemas['RoundItemOut'];
 export type RoundEditIn = Schemas['RoundEditIn'];
 export type AgainIn = Schemas['AgainIn'];
@@ -16,6 +17,12 @@ export const getHome = async () => (await api.get<HomeOut>('/api/home')).data;
 export const getSurvey = async (id: string) => (await api.get<SurveyView>(`/api/surveys/${id}`)).data;
 // The new survey's id, to go to its results
 export const createSurvey = async (body: SurveyIn) => (await api.post<Schemas['CreatedOut']>('/api/surveys', body)).data.id;
+// A new draft: its id
+export const createDraft = async (body: DraftIn) => (await api.post<Schemas['CreatedOut']>('/api/drafts', body)).data.id;
+export const saveDraft = async (id: string, body: DraftIn) => (await api.put<SurveyView>(`/api/drafts/${id}`, body)).data;
+// Round 1 opens for these people
+export const sendDraft = async (id: string, participants: number[]) =>
+    (await api.post<SurveyView>(`/api/drafts/${id}/send`, { participants })).data;
 export const editRound = async (id: string, body: RoundEditIn) =>
     (await api.patch<SurveyView>(`/api/surveys/${id}/round`, body)).data;
 export const closeRound = async (id: string) => (await api.post<SurveyView>(`/api/surveys/${id}/round/close`)).data;

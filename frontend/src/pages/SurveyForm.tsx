@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { errorMessage, errorStatus } from '../api';
+import DeleteSurveyDialog from '../components/DeleteSurveyDialog';
 import ImportDialog from '../components/ImportDialog';
 import ItemListEditor from '../components/ItemListEditor';
 import PairListEditor from '../components/PairListEditor';
 import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
 import { loadPictureLimits, type PictureLimits } from '../pictures';
-import { answeredCount, initialState, newPair, toBody, validate, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
+import { answeredCount, initialState, newPair, toBody, toDraftBody, validate, validateDraft, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
 import { loadSchema, type Limits } from '../surveySchema';
-import { createSurvey, editRound, getPeople, getSurvey, sendAgain, type PersonOut, type SurveyView } from '../surveys';
-import { BUTTON, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
+import { createDraft, createSurvey, deleteSurvey, editRound, getPeople, getSurvey, saveDraft, sendAgain, sendDraft, type PersonOut, type SurveyView } from '../surveys';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
 
 // The number a code's text names (errors.<code> uses {{max}}), from the served limits
 const maxOf = (code: FormError, limits: Limits | null, picture: PictureLimits | null): number | undefined =>
@@ -27,6 +28,7 @@ const maxOf = (code: FormError, limits: Limits | null, picture: PictureLimits | 
 function modeOf(pathname: string): Mode {
     if (pathname.endsWith('/edit')) return 'edit';
     if (pathname.endsWith('/again')) return 'again';
+    if (pathname.endsWith('/draft')) return 'draft';
     return 'new';
 }
 
@@ -56,6 +58,10 @@ export default function SurveyForm() {
     const [schemaTry, setSchemaTry] = useState(0);
     // Set once saved: the way to the results is not "leaving with unsaved changes"
     const done = useRef(false);
+    // A draft has no people: they are asked for once "send" is pressed
+    const [askPeople, setAskPeople] = useState(false);
+    const [savedNote, setSavedNote] = useState(false);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
 
     useEffect(() => {
         let current = true;
@@ -63,6 +69,9 @@ export default function SurveyForm() {
             .then(([found, loaded]) => {
                 if (!current) return;
                 const first = initialState(mode, loaded);
+                // The same form may go on from /new to the saved draft: that one starts unsaved-free again
+                done.current = false;
+                setAskPeople(false);
                 setPeople(found);
                 setView(loaded ?? null);
                 setState(first);
@@ -112,6 +121,11 @@ export default function SurveyForm() {
         else blocker.reset();
     }, [blocker, t]);
     useEffect(() => {
+        if (!savedNote) return;
+        const timer = window.setTimeout(() => setSavedNote(false), 3000);
+        return () => window.clearTimeout(timer);
+    }, [savedNote]);
+    useEffect(() => {
         if (!dirty) return;
         const ask = (event: BeforeUnloadEvent) => event.preventDefault();
         window.addEventListener('beforeunload', ask);
@@ -138,8 +152,12 @@ export default function SurveyForm() {
     if (!state || !people) return <p className="text-muted">{t('common.loading')}</p>;
     // Only the author edits or sends again: a participant's place is the survey itself
     if (view && !view.is_author) return <Navigate to={`/s/${view.id}`} replace />;
+    // A draft is finished in its own form; a sent survey has no draft form
+    if (view?.draft && mode !== 'draft') return <Navigate to={`/s/${view.id}/draft`} replace />;
+    if (view && !view.draft && mode === 'draft') return <Navigate to={`/s/${view.id}/results`} replace />;
     // Editing is for the open round, sending again for a closed one: otherwise the results are the place to be
-    if (view && (mode === 'edit') !== (view.round.closed_at === null)) return <Navigate to={`/s/${view.id}/results`} replace />;
+    if (view && mode !== 'draft' && (mode === 'edit') !== (view.round.closed_at === null))
+        return <Navigate to={`/s/${view.id}/results`} replace />;
 
     const choosable: Choosable[] = people.map((p) => ({ ...p }));
     for (const p of view?.participants ?? []) {
@@ -167,6 +185,11 @@ export default function SurveyForm() {
     async function save() {
         if (!limits) return;
         if (state!.kind === 'pictures' && !pictureLimits) return;
+        if (mode === 'draft' && !askPeople) {
+            setProblems([]);
+            setAskPeople(true);
+            return;
+        }
         const found = validate(state!, limits, pictureLimits ?? undefined);
         setProblems(found);
         setError(null);
@@ -175,6 +198,11 @@ export default function SurveyForm() {
         try {
             let target = id;
             if (mode === 'new') target = await createSurvey(toBody('new', state!));
+            else if (mode === 'draft') {
+                // What the form shows is what is sent: saved first, then sent as it is stored
+                await saveDraft(id, toDraftBody(state!));
+                await sendDraft(id, state!.participants);
+            }
             else if (mode === 'edit') await editRound(id, toBody('edit', state!, view!));
             else await sendAgain(id, toBody('again', state!, view!));
             done.current = true;
@@ -183,6 +211,42 @@ export default function SurveyForm() {
             setError(errorMessage(e));
         } finally {
             setSaving(false);
+        }
+    }
+
+    async function saveAsDraft() {
+        if (!limits) return;
+        if (state!.kind === 'pictures' && !pictureLimits) return;
+        const found = validateDraft(state!, limits, pictureLimits ?? undefined);
+        setProblems(found);
+        setError(null);
+        if (found.length > 0) return;
+        setSaving(true);
+        try {
+            if (mode === 'new') {
+                const created = await createDraft(toDraftBody(state!));
+                done.current = true;
+                await navigate(`/s/${created}/draft`, { replace: true });
+                return;
+            }
+            setView(await saveDraft(id, toDraftBody(state!)));
+            setStart(JSON.stringify(state));
+            setSavedNote(true);
+        } catch (e) {
+            setError(errorMessage(e));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function remove(deletePictures: boolean) {
+        setConfirmingDelete(false);
+        try {
+            await deleteSurvey(id, deletePictures);
+            done.current = true;
+            await navigate('/');
+        } catch (e) {
+            setError(errorMessage(e));
         }
     }
 
@@ -195,8 +259,10 @@ export default function SurveyForm() {
             pairs: kind === 'pictures' && state.pairs.length === 0 ? [newPair()] : state.pairs,
         });
     const pictures = state.kind === 'pictures';
-    const heading = mode === 'new' ? 'form.newTitle' : mode === 'edit' ? 'form.editTitle' : 'form.againTitle';
-    const label = mode === 'new' ? 'form.saveNew' : mode === 'edit' ? 'form.saveEdit' : 'form.saveAgain';
+    const heading = ({ new: 'form.newTitle', edit: 'form.editTitle', again: 'form.againTitle', draft: 'form.draftTitle' } as const)[mode];
+    const canDraft = mode === 'new' || mode === 'draft';
+    const showPeople = mode !== 'draft' || askPeople;
+    const label = canDraft ? 'form.saveNew' : mode === 'edit' ? 'form.saveEdit' : 'form.saveAgain';
     return (
         <form
             className={`${PAGE} space-y-5`}
@@ -228,7 +294,7 @@ export default function SurveyForm() {
                     }}
                 />
             )}
-            {mode === 'new' && (
+            {canDraft && (
                 <fieldset className="flex flex-wrap gap-4">
                     <legend className="font-medium">{t('form.kind')}</legend>
                     {(['yes_no', 'pictures'] as const).map((kind) => (
@@ -278,11 +344,15 @@ export default function SurveyForm() {
                 />
             </fieldset>
             )}
-            <fieldset className="space-y-2">
-                <legend className="font-medium">{t('form.people')}</legend>
-                {unknownNames.length > 0 && <p className="text-sm text-warning">{t('import.unknown', { names: unknownNames.join(', ') })}</p>}
-                <PeoplePicker people={choosable} selected={state.participants} onChange={(participants) => setState({ ...state, participants })} />
-            </fieldset>
+            {showPeople && (
+                <fieldset className="space-y-2">
+                    <legend className="font-medium">{t('form.people')}</legend>
+                    {mode === 'draft' && <p className="text-sm">{t('form.choosePeopleToSend')}</p>}
+                    {mode === 'new' && <p className="text-sm text-muted">{t('form.peopleNotInDraft')}</p>}
+                    {unknownNames.length > 0 && <p className="text-sm text-warning">{t('import.unknown', { names: unknownNames.join(', ') })}</p>}
+                    <PeoplePicker people={choosable} selected={state.participants} onChange={(participants) => setState({ ...state, participants })} />
+                </fieldset>
+            )}
             {problems.length > 0 && (
                 <ul role="alert" className={`${ERROR} list-inside list-disc`}>
                     {problems.map((code) => (
@@ -315,10 +385,33 @@ export default function SurveyForm() {
                 <button type="submit" className={`${BUTTON} min-h-12`} disabled={saving || !limits || (pictures && !pictureLimits)}>
                     {t(saving ? 'form.saving' : label)}
                 </button>
-                <Link to={view ? `/s/${view.id}/results` : '/'} className={`${BUTTON_SECONDARY} min-h-12`}>
+                {canDraft && (
+                    <button
+                        type="button"
+                        className={`${BUTTON_SECONDARY} min-h-12`}
+                        disabled={saving || !limits || (pictures && !pictureLimits)}
+                        onClick={() => void saveAsDraft()}
+                    >
+                        {t('form.saveDraft')}
+                    </button>
+                )}
+                <Link to={view && !view.draft ? `/s/${view.id}/results` : '/'} className={`${BUTTON_SECONDARY} min-h-12`}>
                     {t('form.cancel')}
                 </Link>
+                {mode === 'draft' && (
+                    <button type="button" className={`${BUTTON_DANGER} min-h-12`} onClick={() => setConfirmingDelete(true)}>
+                        {t('results.delete')}
+                    </button>
+                )}
             </div>
+            {savedNote && (
+                <p role="status" className="text-sm">
+                    {t('form.saved')}
+                </p>
+            )}
+            {confirmingDelete && (
+                <DeleteSurveyDialog onlyHere={view?.only_here_pictures ?? null} onConfirm={(p) => void remove(p)} onCancel={() => setConfirmingDelete(false)} />
+            )}
         </form>
     );
 }

@@ -21,3 +21,12 @@ export const mine: HomeOut = {
     ],
     drafts: [],
 };
+
+export const withDrafts: HomeOut = {
+    to_answer: [],
+    mine: [],
+    drafts: [
+        { id: 'd1', title: '', kind: 'yes_no', size: 2 },
+        { id: 'd2', title: 'Ferien', kind: 'pictures', size: 1 },
+    ],
+};

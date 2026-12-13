@@ -21,6 +21,11 @@ const en: typeof de = {
         retry: 'Try again',
     },
     home: {
+        drafts: 'Drafts',
+        untitled: 'Untitled',
+        draftItems_one: 'Draft · {{count}} item',
+        draftItems_other: 'Draft · {{count}} items',
+        draftPictures: 'Draft · pictures',
         toAnswer: 'Open for you',
         mine: 'My surveys',
         from: 'from {{name}}',
@@ -54,6 +59,11 @@ const en: typeof de = {
         leave: 'You have answers that are not submitted yet. Leave anyway?',
     },
     form: {
+        saveDraft: 'Save draft',
+        draftTitle: 'Draft',
+        saved: 'Saved.',
+        choosePeopleToSend: 'Choose who gets the survey.',
+        peopleNotInDraft: "People aren't saved in a draft, only when starting it.",
         newTitle: 'New survey',
         schemaFailed: 'The rules for surveys could not be loaded.',
         schemaLoading: 'Loading the rules for surveys …',
@@ -177,6 +187,8 @@ const en: typeof de = {
         cancel: 'Cancel',
     },
     errors: {
+        not_sent_yet: "This survey is still a draft and hasn't been started.",
+        already_sent: 'This survey has been started meanwhile. Reload the page.',
         import_not_json: 'There is no JSON in it.',
         import_bad_shape: "The JSON doesn't match the schema (a title and a list of items).",
         title_empty: 'Please enter a title.',
