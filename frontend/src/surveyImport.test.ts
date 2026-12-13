@@ -17,6 +17,12 @@ describe('extractJson', () => {
     it('takes the first of two objects', () => {
         expect(extractJson(`${ferien}\n{"title":"Zwei","items":["a"]}`)).toMatchObject({ title: 'Ferien' });
     });
+    it('skips an echoed example without title or items for the real survey after it', () => {
+        expect(extractJson(`Format: {"example": true} oder {}. Hier: ${ferien}`)).toMatchObject({ title: 'Ferien' });
+    });
+    it('still takes a lone object without title or items (to say what is wrong with it)', () => {
+        expect(extractJson('{"name":"x"}')).toEqual({ name: 'x' });
+    });
     it('gives undefined when there is no JSON object', () => {
         expect(extractJson('Leider weiss ich das nicht.')).toBeUndefined();
         expect(extractJson('[1, 2]')).toBeUndefined();
@@ -34,6 +40,12 @@ describe('toFormState', () => {
         ]);
         expect(result.state?.participants).toEqual([2]);
         expect(result.unknownNames).toEqual(['Oma']);
+    });
+    it('with two people whose names differ only in case, each name ticks its own person', () => {
+        const twins = [...family, { id: 4, name: 'lena', color: '#16a34a' }];
+        const result = toFormState('{"title":"T","items":["a"],"participants":["lena","Lena"]}', twins, LIMITS);
+        expect(result.state?.participants).toEqual([4, 2]);
+        expect(result.unknownNames).toEqual([]);
     });
     it('ticks each person once', () => {
         const result = toFormState('{"title":"T","items":["a"],"participants":["Tim","tim"]}', family, LIMITS);

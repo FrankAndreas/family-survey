@@ -52,6 +52,7 @@ const de = {
     form: {
         newTitle: 'Neue Umfrage',
         schemaFailed: 'Die Regeln für Umfragen konnten nicht geladen werden.',
+        schemaLoading: 'Die Regeln für Umfragen werden geladen …',
         retry: 'Nochmals versuchen',
         editTitle: 'Offene Runde bearbeiten',
         againTitle: 'Nochmals senden',
@@ -115,6 +116,8 @@ const de = {
         textLabel: 'Antwort der KI oder JSON',
         fileLabel: 'JSON-Datei wählen',
         take: 'Übernehmen',
+        takeAnyway: 'Trotzdem übernehmen',
+        fileFailed: 'Die Datei konnte nicht gelesen werden.',
         unknown: 'Nicht gefunden: {{names}}',
     },
     errors: {

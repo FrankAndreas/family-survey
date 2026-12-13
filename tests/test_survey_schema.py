@@ -64,13 +64,24 @@ def test_rules_accept_each_limit():
     surveys._clean("t", [f"i{n}" for n in range(limits.MAX_ITEMS)])
 
 
+# Where a limit would be copied: a column length, a pydantic length, a comparison. Not any 200 or 30 (a status code, a
+# number of days). Migrations are history and keep the numbers they were written with
+LIMIT_COPY = re.compile(r"(String\(|_length\s*=\s*|[<>]=?\s*)(120|200|30)\b")
+
+
+def test_the_limit_scan_finds_copies_and_nothing_else():
+    for copy in ['String(120)', 'max_length=200', 'if len(items) > 30:', 'n >= 30']:
+        assert LIMIT_COPY.search(copy), copy
+    for other in ['status_code=200', 'timedelta(days=30)', 'return 120', 'String(1200)']:
+        assert not LIMIT_COPY.search(other), other
+
+
 def test_no_other_copies_of_the_limits():
-    pattern = re.compile(r"\b(120|200|30)\b")
     found = [
-        f"{path.name}:{n}: {line.strip()}"
-        for path in APP.glob("*.py")
-        if path.name != "limits.py"
+        f"{path.relative_to(APP)}:{n}: {line.strip()}"
+        for path in APP.rglob("*.py")
+        if path.name != "limits.py" and "migrations" not in path.parts
         for n, line in enumerate(path.read_text().splitlines(), 1)
-        if pattern.search(line)
+        if LIMIT_COPY.search(line)
     ]
     assert found == []

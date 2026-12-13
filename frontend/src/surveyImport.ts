@@ -21,19 +21,26 @@ function closingBrace(text: string, start: number): number {
     return -1;
 }
 
-// Chats wrap JSON in prose and ``` fences: the first balanced {…} that parses is the answer. A stray "{" in the prose
-// is skipped because its candidate doesn't parse
+const looksLikeSurvey = (value: unknown) => typeof value === 'object' && value !== null && ('title' in value || 'items' in value);
+
+// Chats wrap JSON in prose and ``` fences: the answer is the first balanced {…} that parses and has a title or items;
+// a stray "{" in the prose doesn't parse, and an echoed example ({} or {"example": …}) is passed over. Without any
+// survey-like object, the first that parses comes back, so the import can say what is wrong with it
 export function extractJson(text: string): unknown {
+    let first: unknown;
     for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
         const end = closingBrace(text, start);
         if (end === -1) continue;
+        let value: unknown;
         try {
-            return JSON.parse(text.slice(start, end + 1));
+            value = JSON.parse(text.slice(start, end + 1));
         } catch {
-            // not this one
+            continue;
         }
+        if (looksLikeSurvey(value)) return value;
+        first ??= value;
     }
-    return undefined;
+    return first;
 }
 
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string');
@@ -51,7 +58,8 @@ export function toFormState(text: string, people: PersonOut[], limits: Limits): 
     const participants: number[] = [];
     const unknownNames: string[] = [];
     for (const name of names) {
-        const person = people.find((p) => key(p.name) === key(name));
+        // The exact name first, so "lena" and "Lena" reach two people who are called that; then ignoring case
+        const person = people.find((p) => p.name.trim() === name.trim()) ?? people.find((p) => key(p.name) === key(name));
         if (!person) unknownNames.push(name.trim());
         else if (!participants.includes(person.id)) participants.push(person.id);
     }

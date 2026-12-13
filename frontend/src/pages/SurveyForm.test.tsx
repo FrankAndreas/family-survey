@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,8 +7,7 @@ import i18n from '../i18n';
 import * as surveys from '../surveys';
 import * as surveySchema from '../surveySchema';
 import { sampleSchema } from '../surveySchema.test-helper';
-import { fenced, ferien } from '../surveyImport.test-helper';
-import { fireEvent } from '@testing-library/react';
+import { fenced, ferien, twice } from '../surveyImport.test-helper';
 import { failure } from './Answer.test-helper';
 import SurveyForm from './SurveyForm';
 import { againBody, closed, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
@@ -190,6 +189,7 @@ describe('the limits come from the served schema', () => {
         show('/new');
         await screen.findByRole('button', { name: /Admin/ });
         expect(screen.getByRole('button', { name: 'Umfrage starten' })).toBeDisabled();
+        expect(screen.getByRole('status')).toHaveTextContent('Die Regeln für Umfragen werden geladen …');
     });
 
     it('a failed load shows an error and a retry that loads again', async () => {
@@ -229,5 +229,16 @@ describe('import from JSON', () => {
         expect(chip('Lena')).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByText('Nicht gefunden: Oma')).toBeInTheDocument();
         expect(createSurvey).not.toHaveBeenCalled();
+    });
+
+    it('taken anyway with an error, the form shows the error to fix', async () => {
+        const user = userEvent.setup();
+        show('/new');
+        await user.click(await screen.findByRole('button', { name: 'JSON importieren' }));
+        fireEvent.change(screen.getByLabelText('Antwort der KI oder JSON'), { target: { value: twice } });
+        await user.click(screen.getByRole('button', { name: 'Übernehmen' }));
+        await user.click(screen.getByRole('button', { name: 'Trotzdem übernehmen' }));
+        expect(screen.getByLabelText('Titel')).toHaveValue(JSON.parse(twice).title);
+        expect(screen.getByRole('alert')).toHaveTextContent('Zwei Punkte sind gleich.');
     });
 });
