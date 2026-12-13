@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toFormState, type ImportError, type ImportResult } from '../surveyImport';
 import type { Limits } from '../surveySchema';
@@ -37,6 +37,15 @@ export default function ImportDialog({ people, limits, schemaText, onClose, onIm
     const [copied, setCopied] = useState(false);
     // Without clipboard access (plain http at home, older browsers) the text is shown selected, to copy by hand
     const [manual, setManual] = useState<string | null>(null);
+    const manualBox = useRef<HTMLTextAreaElement | null>(null);
+    // Selected once when it appears, not on every render: selecting moves focus, which would pull it out of the
+    // answer box at each keystroke. setSelectionRange too, for iOS Safari, where select() on read-only text is ignored
+    useEffect(() => {
+        const el = manualBox.current;
+        if (manual === null || !el) return;
+        el.select();
+        el.setSelectionRange(0, manual.length);
+    }, [manual]);
     const max = { title_too_long: limits.maxTitle, item_too_long: limits.maxItem, too_many_items: limits.maxItems } as Partial<Record<ImportError, number>>;
 
     function take() {
@@ -66,8 +75,11 @@ export default function ImportDialog({ people, limits, schemaText, onClose, onIm
         const link = document.createElement('a');
         link.href = url;
         link.download = SCHEMA_FILE;
+        // In the page and revoked a moment later: older Safari (the family's iPads) cancels the download otherwise
+        document.body.appendChild(link);
         link.click();
-        URL.revokeObjectURL(url);
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     return (
@@ -102,7 +114,7 @@ export default function ImportDialog({ people, limits, schemaText, onClose, onIm
                         className={`${INPUT} h-28 font-mono text-xs`}
                         readOnly
                         value={manual}
-                        ref={(el) => el?.select()}
+                        ref={manualBox}
                     />
                     <p className="text-sm text-muted">{t('import.manualHint')}</p>
                 </div>

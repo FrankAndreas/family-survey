@@ -78,6 +78,37 @@ describe('ImportDialog', () => {
         expect(screen.getByText(/von Hand kopieren/)).toBeInTheDocument();
     });
 
+    it('selects the copy-by-hand text once, so typing in the answer box keeps working', async () => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+        const select = vi.spyOn(HTMLTextAreaElement.prototype, 'select');
+        open();
+        fireEvent.click(screen.getByRole('button', { name: 'Für die KI kopieren' }));
+        await screen.findByLabelText('Zum Kopieren markiert');
+        const before = select.mock.calls.length;
+        expect(before).toBeGreaterThan(0);
+        fireEvent.change(box(), { target: { value: '{' } });
+        fireEvent.change(box(), { target: { value: '{"' } });
+        expect(select.mock.calls.length).toBe(before);
+    });
+
+    it('keeps the download link alive until the browser has started the download', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        const revokeObjectURL = vi.fn();
+        Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:schema'), revokeObjectURL });
+        let connected = false;
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+            connected = this.isConnected;
+        });
+        open();
+        fireEvent.click(screen.getByRole('button', { name: 'Schema herunterladen' }));
+        // Older Safari cancels a download whose link isn't in the page or whose URL is revoked at once
+        expect(connected).toBe(true);
+        expect(revokeObjectURL).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1500);
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:schema');
+        vi.useRealTimers();
+    });
+
     it('downloads the schema as survey-import.schema.json', async () => {
         const createObjectURL = vi.fn(() => 'blob:schema');
         Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
