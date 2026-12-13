@@ -131,6 +131,11 @@ cp .deploy.env.example .deploy.env   # once; then set NAS_HOST and NAS_DIR
 scripts/deploy-nas.sh
 ```
 
+### Updating to drafts
+
+The update that brings drafts changes one column in the database (a round may have no start date yet), applied by the
+backend when it starts. Existing surveys stay as they are; the database backup the update script takes is enough.
+
 ### Updating to the picture surveys
 
 The update that brings picture surveys changes the database (new tables and columns, applied by the backend when it
