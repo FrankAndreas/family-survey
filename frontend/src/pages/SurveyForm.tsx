@@ -4,15 +4,25 @@ import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams } from 
 import { errorMessage, errorStatus } from '../api';
 import ImportDialog from '../components/ImportDialog';
 import ItemListEditor from '../components/ItemListEditor';
+import PairListEditor from '../components/PairListEditor';
 import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
-import { answeredCount, initialState, toBody, validate, type FormError, type FormState, type Mode } from '../surveyForm';
+import { loadPictureLimits, type PictureLimits } from '../pictures';
+import { answeredCount, initialState, newPair, toBody, validate, type FormError, type FormState, type Mode, type SurveyKind } from '../surveyForm';
 import { loadSchema, type Limits } from '../surveySchema';
 import { createSurvey, editRound, getPeople, getSurvey, sendAgain, type PersonOut, type SurveyView } from '../surveys';
 import { BUTTON, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
 
 // The number a code's text names (errors.<code> uses {{max}}), from the served limits
-const maxOf = (code: FormError, limits: Limits | null): number | undefined =>
-    ({ title_too_long: limits?.maxTitle, item_too_long: limits?.maxItem, too_many_items: limits?.maxItems })[code as string];
+const maxOf = (code: FormError, limits: Limits | null, picture: PictureLimits | null): number | undefined =>
+    ({
+        title_too_long: limits?.maxTitle,
+        item_too_long: limits?.maxItem,
+        too_many_items: limits?.maxItems,
+        question_too_long: picture?.max_question,
+        too_many_pairs: picture?.max_pairs,
+        label_too_long: picture?.max_label,
+        category_too_long: picture?.max_category,
+    })[code as string];
 
 function modeOf(pathname: string): Mode {
     if (pathname.endsWith('/edit')) return 'edit';
@@ -36,6 +46,8 @@ export default function SurveyForm() {
     const [saving, setSaving] = useState(false);
     // The limits come from the backend's schema; until they're here Save waits, so no form skips its checks
     const [limits, setLimits] = useState<Limits | null>(null);
+    // The picture limits, asked for once a picture survey is chosen
+    const [pictureLimits, setPictureLimits] = useState<PictureLimits | null>(null);
     const [schemaText, setSchemaText] = useState('');
     const [importing, setImporting] = useState(false);
     // Names from an import that match nobody in the app, shown above the people
@@ -79,6 +91,18 @@ export default function SurveyForm() {
             current = false;
         };
     }, [schemaTry]);
+
+    const pictureKind = state?.kind === 'pictures';
+    useEffect(() => {
+        if (!pictureKind) return;
+        let current = true;
+        loadPictureLimits()
+            .then((loaded) => current && setPictureLimits(loaded))
+            .catch(() => current && setSchemaFailed(true));
+        return () => {
+            current = false;
+        };
+    }, [pictureKind, schemaTry]);
 
     const dirty = state !== null && JSON.stringify(state) !== start;
     const blocker = useBlocker(({ currentLocation, nextLocation }) => !done.current && dirty && currentLocation.pathname !== nextLocation.pathname);
@@ -134,7 +158,8 @@ export default function SurveyForm() {
 
     async function save() {
         if (!limits) return;
-        const found = validate(state!, limits);
+        if (state!.kind === 'pictures' && !pictureLimits) return;
+        const found = validate(state!, limits, pictureLimits ?? undefined);
         setProblems(found);
         setError(null);
         if (found.length > 0) return;
@@ -153,6 +178,15 @@ export default function SurveyForm() {
         }
     }
 
+    // Only in new mode, and only then the pair lists have pairs to fill
+    const chooseKind = (kind: SurveyKind) =>
+        setState({
+            ...state,
+            kind,
+            question: state.question || (kind === 'pictures' ? t('form.defaultQuestion') : ''),
+            pairs: kind === 'pictures' && state.pairs.length === 0 ? [newPair()] : state.pairs,
+        });
+    const pictures = state.kind === 'pictures';
     const heading = mode === 'new' ? 'form.newTitle' : mode === 'edit' ? 'form.editTitle' : 'form.againTitle';
     const label = mode === 'new' ? 'form.saveNew' : mode === 'edit' ? 'form.saveEdit' : 'form.saveAgain';
     return (
@@ -166,7 +200,7 @@ export default function SurveyForm() {
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-2xl font-bold">{t(heading)}</h1>
-                {mode === 'new' && (
+                {mode === 'new' && !pictures && (
                     <button type="button" className={BUTTON_SECONDARY} disabled={!limits} onClick={() => setImporting(true)}>
                         {t('import.open')}
                     </button>
@@ -186,12 +220,37 @@ export default function SurveyForm() {
                     }}
                 />
             )}
+            {mode === 'new' && (
+                <fieldset className="flex flex-wrap gap-4">
+                    <legend className="font-medium">{t('form.kind')}</legend>
+                    {(['yes_no', 'pictures'] as const).map((kind) => (
+                        <label key={kind} className="flex min-h-11 items-center gap-2">
+                            <input type="radio" name="survey-kind" checked={state.kind === kind} onChange={() => chooseKind(kind)} />
+                            {t(kind === 'yes_no' ? 'form.kindYesNo' : 'form.kindPictures')}
+                        </label>
+                    ))}
+                </fieldset>
+            )}
             <div className="space-y-1">
                 <label htmlFor="survey-title" className="font-medium">
                     {t('form.title')}
                 </label>
                 <input id="survey-title" className={INPUT} value={state.title} onChange={(e) => setState({ ...state, title: e.target.value })} />
             </div>
+            {pictures ? (
+                <>
+                    <div className="space-y-1">
+                        <label htmlFor="survey-question" className="font-medium">
+                            {t('form.question')}
+                        </label>
+                        <input id="survey-question" className={INPUT} value={state.question} onChange={(e) => setState({ ...state, question: e.target.value })} />
+                    </div>
+                    <fieldset className="space-y-2">
+                        <legend className="font-medium">{t('form.pairs')}</legend>
+                        {pictureLimits && <PairListEditor pairs={state.pairs} limits={pictureLimits} onChange={(pairs) => setState({ ...state, pairs })} />}
+                    </fieldset>
+                </>
+            ) : (
             <fieldset className="space-y-2">
                 <legend className="font-medium">{t('form.items')}</legend>
                 <ItemListEditor
@@ -202,6 +261,7 @@ export default function SurveyForm() {
                     onChange={(items) => setState({ ...state, items })}
                 />
             </fieldset>
+            )}
             <fieldset className="space-y-2">
                 <legend className="font-medium">{t('form.people')}</legend>
                 {unknownNames.length > 0 && <p className="text-sm text-warning">{t('import.unknown', { names: unknownNames.join(', ') })}</p>}
@@ -210,7 +270,7 @@ export default function SurveyForm() {
             {problems.length > 0 && (
                 <ul role="alert" className={`${ERROR} list-inside list-disc`}>
                     {problems.map((code) => (
-                        <li key={code}>{t(`errors.${code}`, { max: maxOf(code, limits) })}</li>
+                        <li key={code}>{t(`errors.${code}`, { max: maxOf(code, limits, pictureLimits) })}</li>
                     ))}
                 </ul>
             )}
@@ -230,13 +290,13 @@ export default function SurveyForm() {
                     </button>
                 </div>
             )}
-            {!limits && !schemaFailed && (
+            {(!limits || (pictures && !pictureLimits)) && !schemaFailed && (
                 <p role="status" className="text-sm text-muted">
                     {t('form.schemaLoading')}
                 </p>
             )}
             <div className="flex flex-wrap gap-3">
-                <button type="submit" className={`${BUTTON} min-h-12`} disabled={saving || !limits}>
+                <button type="submit" className={`${BUTTON} min-h-12`} disabled={saving || !limits || (pictures && !pictureLimits)}>
                     {t(saving ? 'form.saving' : label)}
                 </button>
                 <Link to={view ? `/s/${view.id}/results` : '/'} className={`${BUTTON_SECONDARY} min-h-12`}>

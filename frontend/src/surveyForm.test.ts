@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answeredCount, initialState, toBody, validate, type FormState } from './surveyForm';
 import type { SurveyView } from './surveys';
 import { LIMITS } from './surveySchema.test-helper';
+import { PICTURE_LIMITS } from './pictures.test-helper';
 
 const person = (id: number, name: string) => ({ id, name, color: '#38bdf8' });
 const participant = (id: number, name: string, submitted: boolean, active = true) => ({
@@ -39,6 +40,9 @@ const valid: FormState = {
     title: 'Ferien',
     items: [{ key: 'a', itemId: null, text: 'Meer' }],
     participants: [2],
+    kind: 'yes_no',
+    question: '',
+    pairs: [],
 };
 const withItems = (texts: string[]): FormState => ({
     ...valid,
@@ -159,4 +163,81 @@ describe('toBody', () => {
 describe('answeredCount', () => {
     it('is the number who submitted', () => expect(answeredCount(view, 10)).toBe(2));
     it('is 0 without participant list', () => expect(answeredCount({ ...view, participants: null }, 10)).toBe(0));
+});
+
+const slot = (pictureId: string, label = '') => ({ pictureId, label, category: '' });
+const pairOf = (a: string | null, b: string | null, key = `${a}-${b}`) => ({
+    key,
+    itemId: null,
+    a: a ? slot(a) : null,
+    b: b ? slot(b) : null,
+});
+const pictures = (patch: Partial<FormState> = {}): FormState => ({
+    ...valid,
+    kind: 'pictures',
+    question: 'Welches?',
+    pairs: [pairOf('p1', 'p2')],
+    ...patch,
+});
+const check = (state: FormState) => validate(state, LIMITS, PICTURE_LIMITS);
+
+describe('validate pictures', () => {
+    it('a complete picture survey passes, the items are not looked at', () => {
+        expect(check(pictures({ items: [{ key: 'x', itemId: null, text: '' }] }))).toEqual([]);
+    });
+
+    it('question empty or too long', () => {
+        expect(check(pictures({ question: '  ' }))).toEqual(['question_empty']);
+        expect(check(pictures({ question: 'x'.repeat(PICTURE_LIMITS.max_question + 1) }))).toEqual(['question_too_long']);
+    });
+
+    it('pairs missing or too many', () => {
+        expect(check(pictures({ pairs: [] }))).toEqual(['pairs_missing']);
+        const many = Array.from({ length: PICTURE_LIMITS.max_pairs + 1 }, (_, i) => pairOf(`a${i}`, `b${i}`));
+        expect(check(pictures({ pairs: many }))).toEqual(['too_many_pairs']);
+    });
+
+    it('an empty slot is an incomplete pair', () => {
+        expect(check(pictures({ pairs: [pairOf('p1', null)] }))).toEqual(['pair_incomplete']);
+        expect(check(pictures({ pairs: [pairOf(null, null)] }))).toEqual(['pair_incomplete']);
+    });
+
+    it('the same picture twice in a pair', () => {
+        expect(check(pictures({ pairs: [pairOf('p1', 'p1')] }))).toEqual(['pair_same_picture']);
+    });
+
+    it('a pair twice, also reversed', () => {
+        expect(check(pictures({ pairs: [pairOf('p1', 'p2', 'k1'), pairOf('p2', 'p1', 'k2')] }))).toEqual(['pairs_duplicate']);
+        expect(check(pictures({ pairs: [pairOf('p1', 'p2', 'k1'), pairOf('p1', 'p3', 'k2')] }))).toEqual([]);
+    });
+
+    it('a label past the limit, counted trimmed', () => {
+        const long = { ...pairOf('p1', 'p2'), a: slot('p1', ` ${'x'.repeat(PICTURE_LIMITS.max_label)} `) };
+        expect(check(pictures({ pairs: [long] }))).toEqual([]);
+        const longer = { ...long, b: slot('p2', 'x'.repeat(PICTURE_LIMITS.max_label + 1)) };
+        expect(check(pictures({ pairs: [longer] }))).toEqual(['label_too_long']);
+    });
+
+    it('a category past the limit', () => {
+        const pair = { ...pairOf('p1', 'p2'), a: { ...slot('p1'), category: 'x'.repeat(PICTURE_LIMITS.max_category + 1) } };
+        expect(check(pictures({ pairs: [pair] }))).toEqual(['category_too_long']);
+    });
+
+    it('the title and the people are still needed', () => {
+        expect(check(pictures({ title: '', participants: [] }))).toEqual(['title_empty', 'participants_missing']);
+    });
+});
+
+describe('toBody pictures', () => {
+    it('new sends kind, question and the pairs with trimmed labels, no items', () => {
+        const pair = { ...pairOf('p1', 'p2'), a: slot('p1', ' Strand '), b: slot('p2', '') };
+        expect(toBody('new', pictures({ question: ' Welches? ', pairs: [pair] }))).toEqual({
+            title: 'Ferien',
+            kind: 'pictures',
+            question: 'Welches?',
+            items: [],
+            pairs: [{ picture_a: 'p1', picture_b: 'p2', label_a: 'Strand', label_b: '' }],
+            participants: [2],
+        });
+    });
 });

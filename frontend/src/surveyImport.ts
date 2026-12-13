@@ -67,6 +67,9 @@ export function toFormState(text: string, people: PersonOut[], limits: Limits): 
         title: data.title,
         items: data.items.map((itemText) => ({ key: newKey(), itemId: null, text: itemText })),
         participants,
+        kind: 'yes_no',
+        question: '',
+        pairs: [],
     };
     // Who takes part is checked on Save, as for a typed form: an import without names is fine
     const errors = validate(state, limits).filter((code) => code !== 'participants_missing');
