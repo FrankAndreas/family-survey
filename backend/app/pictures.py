@@ -7,10 +7,11 @@ from dataclasses import dataclass
 
 import pillow_heif
 from PIL import Image, ImageOps
-from sqlalchemy import distinct, func, or_, select
+from sqlalchemy import distinct, func, or_, select, union_all
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import timeutil, visibility
+from . import ids, timeutil
 from .auth import Viewer
 from .errors import NotFound, Refused, TooLarge, Unprocessable
 from .limits import MAX_CATEGORY, MAX_LABEL, MAX_UPLOAD_BYTES, PICTURE_EDGE, THUMB_EDGE
@@ -81,14 +82,16 @@ def clean_label(raw: str) -> str:
     return label
 
 
+def _existing(db: Session, owner: User, sha256: str) -> Picture | None:
+    return db.scalars(select(Picture).where(Picture.owner_id == owner.id, Picture.sha256 == sha256)).first()
+
+
 def add(db: Session, owner: User, data: bytes, label: str = "") -> Picture:
     """The picture into the owner's collection; the same picture added again is the one already there, with its
     label and category."""
     label = clean_label(label)
     processed = process(data)
-    existing = db.scalars(
-        select(Picture).where(Picture.owner_id == owner.id, Picture.sha256 == processed.sha256)
-    ).first()
+    existing = _existing(db, owner, processed.sha256)
     if existing is not None:
         return existing
     picture = Picture(
@@ -102,8 +105,16 @@ def add(db: Session, owner: User, data: bytes, label: str = "") -> Picture:
         width=processed.width,
         height=processed.height,
     )
-    db.add(picture)
-    db.flush()
+    try:
+        # A savepoint: the same picture uploaded twice at once makes the second insert fail on the unique key, and
+        # only this insert is undone
+        with db.begin_nested():
+            db.add(picture)
+    except IntegrityError:
+        stored = db.scalars(
+            select(Picture).where(Picture.owner_id == owner.id, Picture.sha256 == processed.sha256)
+        ).one()
+        return stored
     return picture
 
 
@@ -144,9 +155,29 @@ def uses(db: Session, picture: Picture) -> int:
     return db.scalar(query)
 
 
+def uses_of(db: Session, picture_ids: list[str]) -> dict[str, int]:
+    """uses() for many pictures in one query; a picture no survey uses is missing from the answer."""
+    if not picture_ids:
+        return {}
+    sides = union_all(
+        select(RoundItem.picture_a_id.label("picture_id"), RoundItem.round_id).where(
+            RoundItem.picture_a_id.in_(picture_ids)
+        ),
+        select(RoundItem.picture_b_id.label("picture_id"), RoundItem.round_id).where(
+            RoundItem.picture_b_id.in_(picture_ids)
+        ),
+    ).subquery()
+    rows = db.execute(
+        select(sides.c.picture_id, func.count(distinct(Round.survey_id)))
+        .join(Round, Round.id == sides.c.round_id)
+        .group_by(sides.c.picture_id)
+    )
+    return dict(rows.all())
+
+
 def own(db: Session, picture_id: str, owner: User) -> Picture:
     """One of the owner's pictures; anyone else's does not exist (404)."""
-    picture = db.get(Picture, visibility.parse_id(picture_id))
+    picture = db.get(Picture, ids.parse_id(picture_id))
     if picture is None or picture.owner_id != owner.id:
         raise NotFound("not_found")
     return picture
@@ -155,7 +186,7 @@ def own(db: Session, picture_id: str, owner: User) -> Picture:
 def visible(db: Session, picture_id: str, viewer: Viewer) -> Picture:
     """The picture, for its owner, or for a participant of an open round that uses it (only one round of a survey is
     ever open, and it is the current one). For anyone else it does not exist (404, as a missing one)."""
-    picture = db.get(Picture, visibility.parse_id(picture_id))
+    picture = db.get(Picture, ids.parse_id(picture_id))
     if picture is None:
         raise NotFound("not_found")
     if picture.owner_id == viewer.id:

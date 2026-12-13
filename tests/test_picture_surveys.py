@@ -452,3 +452,86 @@ def test_only_here_pictures_count(w):
     item = items(w, sid)[0]["item_id"]
     assert again(w, sid, [(item, p[0], p[1], "", "")]).status_code == 200
     assert w.view("Admin", sid).json()["only_here_pictures"] == 2
+
+
+# Fields of the other kind
+
+
+def test_create_refuses_the_other_kinds_fields(w, db):
+    p = w.pictures(2)
+    with_items = body(w, [p]) | {"items": ["Strand"]}
+    refused(w.call("Admin", "POST", "/api/surveys", json=with_items), "fields_wrong_kind")
+    yes_no = {"title": "Ausflug", "items": ["Zoo"], "participants": [w.id["Lena"]]}
+    refused(w.call("Admin", "POST", "/api/surveys", json=yes_no | {"question": "?"}), "fields_wrong_kind")
+    refused(w.call("Admin", "POST", "/api/surveys", json=yes_no | {"pairs": [pair_body(p)]}), "fields_wrong_kind")
+    assert survey_count(db) == 0
+
+
+def test_send_again_refuses_the_other_kinds_fields(w):
+    p = w.pictures(2)
+    sid = w.create_pictures([p])
+    close(w, sid)
+    item = items(w, sid)[0]["item_id"]
+    r = w.call("Admin", "POST", f"/api/surveys/{sid}/rounds", json={
+        "title": "Ferien", "question": "?", "items": [{"item_id": None, "text": "Zoo"}],
+        "pairs": [{"item_id": item, "picture_a": p[0], "picture_b": p[1], "label_a": "", "label_b": ""}],
+        "participants": [w.id["Lena"]],
+    })
+    refused(r, "fields_wrong_kind")
+    yes = w.create()
+    close(w, yes)
+    entries = [{"item_id": i["item_id"], "text": i["text"]} for i in items(w, yes)]
+    r = w.call("Admin", "POST", f"/api/surveys/{yes}/rounds",
+               json={"title": "Ausflug", "items": entries, "question": "?", "participants": [w.id["Lena"]]})
+    refused(r, "fields_wrong_kind")
+
+
+def test_editing_a_yes_no_round_refuses_picture_fields(w):
+    sid = w.create()
+    first = items(w, sid)[0]["item_id"]
+    url = f"/api/surveys/{sid}/round"
+    refused(w.call("Admin", "PATCH", url, json={"question": "?"}), "fields_wrong_kind")
+    labels = [{"item_id": first, "label_a": "a", "label_b": "b"}]
+    refused(w.call("Admin", "PATCH", url, json={"labels": labels}), "fields_wrong_kind")
+
+
+def test_label_change_with_the_same_summary_still_asks_again(w, now):
+    # ("a / b", "c") and ("a", "b / c") read the same as one line: the labels changed all the same
+    p = w.pictures(2)
+    sid = w.create_pictures([(p[0], p[1], "a / b", "c")])
+    assert answer(w, "Lena", sid, ["a"]).status_code == 200
+    now(datetime(2026, 10, 30, 12, 5))
+    r = w.call("Admin", "PATCH", f"/api/surveys/{sid}/round",
+               json={"labels": labels_body(items(w, sid), p0=("a", "b / c"))})
+    assert r.status_code == 200, r.text
+    first = r.json()["round"]["items"][0]
+    assert (first["label_a"], first["label_b"]) == ("a", "b / c")
+    assert first["changed_at"] is not None
+    assert r.json()["participants"][0]["needs_check"] is True
+
+
+# Deleting and seeing, more cases
+
+
+def test_delete_with_pictures_keeps_one_another_open_round_shows(w, db):
+    p = w.pictures(3)
+    sid = w.create_pictures([(p[0], p[1])])
+    other = w.create_pictures([(p[1], p[2])], title="Andere", participants=("Tim",))
+    r = w.call("Admin", "DELETE", f"/api/surveys/{sid}", params={"pictures": "delete"})
+    assert r.status_code == 204, r.text
+    db.expire_all()
+    left = {pic.id for pic in db.query(models.Picture)}
+    assert p[0] not in left and {p[1], p[2]} <= left
+    assert w.call("Tim", "GET", f"/api/pictures/{p[1]}").status_code == 200
+    assert [i["picture_a"] for i in items(w, other, "Tim")] == [p[1]]
+
+
+def test_a_picture_only_in_an_earlier_round_is_gone_for_a_participant_of_both(w):
+    p = w.pictures(4)
+    sid = w.create_pictures([(p[0], p[1])])
+    assert w.call("Lena", "GET", f"/api/pictures/{p[0]}").status_code == 200
+    close(w, sid)
+    assert again(w, sid, [(None, p[2], p[3], "", "")]).status_code == 200
+    assert w.call("Lena", "GET", f"/api/pictures/{p[0]}").status_code == 404
+    assert w.call("Lena", "GET", f"/api/pictures/{p[2]}").status_code == 200
+    assert w.call("Admin", "GET", f"/api/pictures/{p[0]}").status_code == 200

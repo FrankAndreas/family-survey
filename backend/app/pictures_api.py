@@ -22,14 +22,15 @@ router = APIRouter(tags=["pictures"])
 CACHE_CONTROL = "private, max-age=86400"
 
 
-def picture_out(db: Session, picture: Picture) -> schemas.PictureOut:
+def picture_out(db: Session, picture: Picture, uses: int | None = None) -> schemas.PictureOut:
+    """uses: when the caller already counted them (the list), else counted here."""
     return schemas.PictureOut(
         id=picture.id,
         label=picture.label,
         category=picture.category,
         width=picture.width,
         height=picture.height,
-        uses=pictures.uses(db, picture),
+        uses=pictures.uses(db, picture) if uses is None else uses,
     )
 
 
@@ -58,7 +59,8 @@ async def upload(
     # From the form itself: FastAPI takes an empty field for a missing one, and a pasted picture is sent with
     # label="" (its file name, "image.png", is no label)
     sent = (await request.form()).get("label")
-    # One byte past the limit is enough to know it is too big
+    # One byte past the limit is enough to know it is too big. By then the whole request is already spooled to a
+    # temporary file: what bounds its size is nginx's client_max_body_size (16m, frontend/nginx.conf) in front
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     given = sent if isinstance(sent, str) else _label_from(file.filename)
     # Decoding and encoding the picture takes a while: not on the event loop
@@ -99,7 +101,8 @@ def list_pictures(
     if q:
         key = q.strip().casefold()
         found = [p for p in found if key in p.label.casefold()]
-    return [picture_out(db, p) for p in found]
+    counts = pictures.uses_of(db, [p.id for p in found])
+    return [picture_out(db, p, counts.get(p.id, 0)) for p in found]
 
 
 @router.get("/pictures/categories", response_model=schemas.CategoriesOut)

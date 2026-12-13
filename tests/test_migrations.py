@@ -13,7 +13,7 @@ def _migrated(tmp_path):
 def test_fresh_database_upgrades_to_head(tmp_path):
     engine = _migrated(tmp_path)
     assert {"users", "alembic_version"} <= set(inspect(engine).get_table_names())
-    assert database_setup.HEAD == "0002"
+    assert database_setup.HEAD == "0003"
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == database_setup.HEAD
 
