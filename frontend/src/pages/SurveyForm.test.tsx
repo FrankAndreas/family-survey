@@ -13,7 +13,7 @@ import { fenced, ferien, twice } from '../surveyImport.test-helper';
 import { failure } from './Answer.test-helper';
 import SurveyForm from './SurveyForm';
 import { pictureClosed, pictureOpen, QUESTION } from './Pictures.test-helper';
-import { againBody, closed, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
+import { againBody, closed, DRAFT_TITLE, draftView, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
 
 vi.mock('../surveys', async (original) => ({
     ...(await original<typeof import('../surveys')>()),
@@ -22,6 +22,10 @@ vi.mock('../surveys', async (original) => ({
     createSurvey: vi.fn(),
     editRound: vi.fn(),
     sendAgain: vi.fn(),
+    createDraft: vi.fn(),
+    saveDraft: vi.fn(),
+    sendDraft: vi.fn(),
+    deleteSurvey: vi.fn(),
 }));
 vi.mock('../pictures', async (original) => ({
     ...(await original<typeof import('../pictures')>()),
@@ -57,6 +61,7 @@ function show(path: string) {
             { path: '/new', element: <SurveyForm /> },
             { path: '/s/:id/edit', element: <SurveyForm /> },
             { path: '/s/:id/again', element: <SurveyForm /> },
+            { path: '/s/:id/draft', element: <SurveyForm /> },
             { path: '/s/:id', element: null },
             { path: '/s/:id/results', element: null },
             { path: '/', element: null },
@@ -160,6 +165,105 @@ describe('new mode', () => {
         await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
         expect(createSurvey).toHaveBeenCalledWith(newBody);
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1/results'));
+    });
+});
+
+describe('drafts', () => {
+    const createDraft = vi.mocked(surveys.createDraft);
+    const saveDraft = vi.mocked(surveys.saveDraft);
+    const sendDraft = vi.mocked(surveys.sendDraft);
+    const saveButton = () => screen.getByRole('button', { name: 'Entwurf speichern' });
+    const sendButton = () => screen.getByRole('button', { name: 'Umfrage starten' });
+
+    it('a new survey is saved as a draft unfinished, without people, and goes to the draft', async () => {
+        createDraft.mockResolvedValue('d1');
+        getSurvey.mockResolvedValue(draftView);
+        const user = userEvent.setup();
+        const router = show('/new');
+        await user.type(await screen.findByLabelText('Punkt 1'), 'Zoo');
+        await user.click(chip('Lena'));
+        await user.click(saveButton());
+        expect(createDraft).toHaveBeenCalledWith({ title: '', kind: 'yes_no', items: ['Zoo'], question: null, pairs: [] });
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/d1/draft'));
+    });
+
+    it('a draft too long is not saved', async () => {
+        const user = userEvent.setup();
+        show('/new');
+        fireEvent.change(await screen.findByLabelText('Titel'), { target: { value: 'x'.repeat(121) } });
+        await user.click(saveButton());
+        expect(await screen.findByRole('alert')).toHaveTextContent('Der Titel darf höchstens 120 Zeichen lang sein.');
+        expect(createDraft).not.toHaveBeenCalled();
+    });
+
+    it('a draft asks for people only when sending', async () => {
+        getSurvey.mockResolvedValue(draftView);
+        const user = userEvent.setup();
+        show('/s/d1/draft');
+        await screen.findByDisplayValue('Wandern');
+        expect(screen.getByRole('heading', { name: 'Entwurf' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Lena/ })).not.toBeInTheDocument();
+        await user.click(sendButton());
+        expect(await screen.findByText('Wähle, wer die Umfrage bekommt.')).toBeInTheDocument();
+        expect(chip('Lena')).toBeInTheDocument();
+        expect(saveDraft).not.toHaveBeenCalled();
+        expect(sendDraft).not.toHaveBeenCalled();
+    });
+
+    it('sending checks everything, then saves and sends, and goes to the results', async () => {
+        getSurvey.mockResolvedValue(draftView);
+        saveDraft.mockResolvedValue(draftView);
+        sendDraft.mockResolvedValue({ ...draftView, draft: false });
+        const user = userEvent.setup();
+        const router = show('/s/d1/draft');
+        await screen.findByDisplayValue('Wandern');
+        await user.click(sendButton());
+        await user.click(sendButton());
+        expect(await screen.findByRole('alert')).toHaveTextContent('Bitte gib einen Titel ein.');
+        expect(screen.getByRole('alert')).toHaveTextContent('Wähle mindestens eine Person aus.');
+        expect(sendDraft).not.toHaveBeenCalled();
+        await user.type(screen.getByLabelText('Titel'), DRAFT_TITLE);
+        await user.click(chip('Lena'));
+        await user.click(sendButton());
+        expect(saveDraft).toHaveBeenCalledWith('d1', { title: DRAFT_TITLE, kind: 'yes_no', items: ['Wandern'], question: null, pairs: [] });
+        expect(sendDraft).toHaveBeenCalledWith('d1', [2]);
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/d1/results'));
+    });
+
+    it('saving a draft stays, says so, and leaving afterwards does not ask', async () => {
+        getSurvey.mockResolvedValue(draftView);
+        saveDraft.mockResolvedValue({ ...draftView, title: DRAFT_TITLE });
+        const ask = vi.spyOn(window, 'confirm');
+        const user = userEvent.setup();
+        const router = show('/s/d1/draft');
+        await user.type(await screen.findByLabelText('Titel'), DRAFT_TITLE);
+        await user.click(saveButton());
+        expect(await screen.findByText('Gespeichert.')).toBeInTheDocument();
+        expect(router.state.location.pathname).toBe('/s/d1/draft');
+        await user.click(screen.getByRole('link', { name: 'Abbrechen' }));
+        await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+        expect(ask).not.toHaveBeenCalled();
+        ask.mockRestore();
+    });
+
+    it('a draft can be deleted', async () => {
+        getSurvey.mockResolvedValue(draftView);
+        vi.mocked(surveys.deleteSurvey).mockResolvedValue(undefined);
+        const user = userEvent.setup();
+        const router = show('/s/d1/draft');
+        await user.click(await screen.findByRole('button', { name: 'Löschen' }));
+        await user.click(screen.getByRole('button', { name: 'Endgültig löschen' }));
+        expect(surveys.deleteSurvey).toHaveBeenCalledWith('d1', false);
+        await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    });
+
+    it('a sent survey at the draft address goes to its results; a draft at edit goes to the draft', async () => {
+        getSurvey.mockResolvedValue(open);
+        const router = show('/s/s1/draft');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+        getSurvey.mockResolvedValue(draftView);
+        const other = show('/s/d1/edit');
+        await waitFor(() => expect(other.state.location.pathname).toBe('/s/d1/draft'));
     });
 });
 

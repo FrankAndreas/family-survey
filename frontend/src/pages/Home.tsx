@@ -13,7 +13,7 @@ const ROW = 'flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg px-2 py-3 
 // Separate from Home (which loads) so it renders from plain data
 export function HomeLists({ home }: { home: HomeOut }) {
     const { t } = useTranslation();
-    if (!home.to_answer.length && !home.mine.length) {
+    if (!home.to_answer.length && !home.mine.length && !home.drafts.length) {
         return (
             <div className={`${CARD} text-center`}>
                 <p className="text-lg font-semibold">{t('home.emptyTitle')}</p>
@@ -31,6 +31,25 @@ export function HomeLists({ home }: { home: HomeOut }) {
     }
     return (
         <>
+            {home.drafts.length > 0 && (
+                <section className={CARD} aria-labelledby="drafts">
+                    <h2 id="drafts" className="mb-2 text-lg font-semibold">
+                        {t('home.drafts')}
+                    </h2>
+                    <ul>
+                        {home.drafts.map((d) => (
+                            <li key={d.id}>
+                                <Link to={`/s/${d.id}/draft`} className={ROW}>
+                                    <span className="font-medium">{d.title || t('home.untitled')}</span>
+                                    <span className="ml-auto text-sm text-muted">
+                                        {d.kind === 'pictures' ? t('home.draftPictures') : t('home.draftItems', { count: d.size })}
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
             {home.to_answer.length > 0 && (
                 <section className={CARD} aria-labelledby="to-answer">
                     <h2 id="to-answer" className="mb-2 text-lg font-semibold">

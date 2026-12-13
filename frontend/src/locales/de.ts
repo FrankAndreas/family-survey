@@ -19,6 +19,11 @@ const de = {
         retry: 'Nochmals versuchen',
     },
     home: {
+        drafts: 'Entwürfe',
+        untitled: 'Ohne Titel',
+        draftItems_one: 'Entwurf · {{count}} Punkt',
+        draftItems_other: 'Entwurf · {{count}} Punkte',
+        draftPictures: 'Entwurf · Bilder',
         toAnswer: 'Für dich offen',
         mine: 'Meine Umfragen',
         from: 'von {{name}}',
@@ -52,6 +57,11 @@ const de = {
         leave: 'Du hast Antworten, die noch nicht abgeschickt sind. Trotzdem verlassen?',
     },
     form: {
+        saveDraft: 'Entwurf speichern',
+        draftTitle: 'Entwurf',
+        saved: 'Gespeichert.',
+        choosePeopleToSend: 'Wähle, wer die Umfrage bekommt.',
+        peopleNotInDraft: "Personen werden im Entwurf nicht gespeichert, erst beim Starten.",
         newTitle: 'Neue Umfrage',
         schemaFailed: 'Die Regeln für Umfragen konnten nicht geladen werden.',
         schemaLoading: 'Die Regeln für Umfragen werden geladen …',
@@ -175,6 +185,8 @@ const de = {
         cancel: 'Abbrechen',
     },
     errors: {
+        not_sent_yet: "Diese Umfrage ist noch ein Entwurf und wurde nicht gestartet.",
+        already_sent: 'Diese Umfrage wurde inzwischen gestartet. Lade die Seite neu.',
         import_not_json: 'Darin ist kein JSON zu finden.',
         import_bad_shape: 'Das JSON passt nicht zum Schema (Titel und eine Liste von Punkten).',
         title_empty: 'Bitte gib einen Titel ein.',
