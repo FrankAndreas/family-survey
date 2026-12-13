@@ -16,6 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from .database import Base
+from .limits import MAX_ITEM, MAX_TITLE
 from .timeutil import utcnow
 
 
@@ -67,7 +68,7 @@ class Survey(Base):
     # A uuid, not a counter: a survey's URL doesn't tell how many there are or let anyone count through them
     id = Column(String(36), primary_key=True, default=_new_id)
     author_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    title = Column(String(120), nullable=False)
+    title = Column(String(MAX_TITLE), nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     author = relationship("User")
@@ -111,10 +112,10 @@ class RoundItem(Base):
     round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
     item_id = Column(Integer, ForeignKey("items.id", ondelete="CASCADE"), primary_key=True)
     position = Column(Integer, nullable=False)
-    text = Column(String(200), nullable=False)
+    text = Column(String(MAX_ITEM), nullable=False)
     # Set when the wording was changed in this round, with the wording before
     changed_at = Column(DateTime)
-    previous_text = Column(String(200))
+    previous_text = Column(String(MAX_ITEM))
 
 
 class RoundParticipant(Base):

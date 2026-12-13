@@ -451,6 +451,30 @@
         }
       }
     },
+    "/api/survey-schema": {
+      "get": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Survey Schema",
+        "description": "The import format as JSON Schema, generated from schemas.SurveyImport: nobody writes it by hand, so it can't\ndisagree with the limits. The page reads its limits from here, and copies it for the family chat's AI.",
+        "operationId": "survey_schema_api_survey_schema_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Survey Schema Api Survey Schema Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
