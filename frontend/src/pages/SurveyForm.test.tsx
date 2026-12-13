@@ -7,6 +7,8 @@ import i18n from '../i18n';
 import * as surveys from '../surveys';
 import * as surveySchema from '../surveySchema';
 import { sampleSchema } from '../surveySchema.test-helper';
+import { fenced, ferien } from '../surveyImport.test-helper';
+import { fireEvent } from '@testing-library/react';
 import { failure } from './Answer.test-helper';
 import SurveyForm from './SurveyForm';
 import { againBody, closed, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
@@ -199,5 +201,33 @@ describe('the limits come from the served schema', () => {
         await user.click(retry);
         await waitFor(() => expect(screen.getByRole('button', { name: 'Umfrage starten' })).toBeEnabled());
         expect(loadSchema).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('import from JSON', () => {
+    it('is offered for a new survey only', async () => {
+        show('/new');
+        expect(await screen.findByRole('button', { name: 'JSON importieren' })).toBeInTheDocument();
+    });
+
+    it('is not offered when editing', async () => {
+        getSurvey.mockResolvedValue(open);
+        show('/s/s1/edit');
+        await screen.findByDisplayValue('Wandern');
+        expect(screen.queryByRole('button', { name: 'JSON importieren' })).toBeNull();
+    });
+
+    it('fills the form, ticks known people and names the unknown ones', async () => {
+        const user = userEvent.setup();
+        show('/new');
+        await user.click(await screen.findByRole('button', { name: 'JSON importieren' }));
+        fireEvent.change(screen.getByLabelText('Antwort der KI oder JSON'), { target: { value: fenced(ferien) } });
+        await user.click(screen.getByRole('button', { name: 'Übernehmen' }));
+        expect(screen.getByLabelText('Titel')).toHaveValue('Ferien');
+        expect(screen.getByDisplayValue('Meer')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('Berge')).toBeInTheDocument();
+        expect(chip('Lena')).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByText('Nicht gefunden: Oma')).toBeInTheDocument();
+        expect(createSurvey).not.toHaveBeenCalled();
     });
 });
