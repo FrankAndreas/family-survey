@@ -3,8 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import Layout from './components/Layout';
+import Answer from './pages/Answer';
 import Home from './pages/Home';
 import NoAccess from './pages/NoAccess';
+import Results from './pages/Results';
+import SurveyForm from './pages/SurveyForm';
 
 // Not logged in: the API's 401 has already sent the browser to the family hub's login
 function RequireAuth({ children }: { children: ReactElement }) {
@@ -29,6 +32,11 @@ export default function App() {
                         }
                     >
                         <Route index element={<Home />} />
+                        <Route path="s/:id" element={<Answer />} />
+                        <Route path="s/:id/results" element={<Results />} />
+                        <Route path="new" element={<SurveyForm />} />
+                        <Route path="s/:id/edit" element={<SurveyForm />} />
+                        <Route path="s/:id/again" element={<SurveyForm />} />
                     </Route>
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
