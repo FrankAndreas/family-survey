@@ -148,12 +148,7 @@ def edit_round(
 ):
     survey = visibility.load_as_author(db, survey_id, viewer)
     items = None if body.items is None else [ItemText(i.item_id, i.text) for i in body.items]
-    labels = None
-    if body.labels is not None:
-        labels = {pl.item_id: (pl.label_a, pl.label_b) for pl in body.labels}
-        if len(labels) != len(body.labels):
-            # The same pair twice: not the round's pairs
-            raise Conflict("pictures_fixed_while_open")
+    labels = None if body.labels is None else [(pl.item_id, pl.label_a, pl.label_b) for pl in body.labels]
     surveys.edit_open_round(
         db,
         survey,

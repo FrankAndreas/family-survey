@@ -139,6 +139,12 @@ class RoundItem(Base):
     label_a = Column(String(MAX_LABEL))
     label_b = Column(String(MAX_LABEL))
 
+    # Looked up by picture: who may see it, how many surveys use it
+    __table_args__ = (
+        Index("ix_round_items_picture_a_id", "picture_a_id"),
+        Index("ix_round_items_picture_b_id", "picture_b_id"),
+    )
+
 
 class RoundParticipant(Base):
     __tablename__ = "round_participants"

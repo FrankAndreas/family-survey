@@ -7,8 +7,9 @@ import picture_samples as samples
 import pytest
 from api_setup import World
 from PIL import Image
+from sqlalchemy import event
 
-from app import limits, models
+from app import database, limits, models, pictures
 from app.timeutil import utcnow
 
 
@@ -338,3 +339,36 @@ def test_config_has_picture_limits_from_limits_py(client):
         "max_pairs": limits.MAX_PAIRS,
         "max_upload_bytes": limits.MAX_UPLOAD_BYTES,
     }
+
+
+def test_same_picture_added_at_the_same_time_returns_the_one_stored_first(w, db, monkeypatch):
+    # Two uploads of the same picture at once: both look, find nothing, and the second insert meets the first one's
+    data = samples.jpeg()
+    first = added(w, data=data, name="strand.jpg")
+    monkeypatch.setattr(pictures, "_existing", lambda *args: None)
+    second = upload(w, data=data, name="anderer.jpg")
+    assert second.status_code == 201, second.text
+    assert second.json()["id"] == first["id"]
+    assert db.query(models.Picture).count() == 1
+
+
+def test_listing_asks_the_database_the_same_number_of_times_for_many_pictures(w, db):
+    def statements_for_listing() -> int:
+        count = [0]
+
+        def counter(*args):
+            count[0] += 1
+
+        event.listen(database.engine, "before_cursor_execute", counter)
+        try:
+            assert len(listed(w)) > 0
+        finally:
+            event.remove(database.engine, "before_cursor_execute", counter)
+        return count[0]
+
+    for pid in w.pictures(2):
+        in_survey(db, w, pid)
+    few = statements_for_listing()
+    for pid in w.pictures(8)[2:]:
+        in_survey(db, w, pid)
+    assert statements_for_listing() == few

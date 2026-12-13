@@ -1,7 +1,6 @@
 """Who sees which survey. The one place that decides: the author sees everything, a participant sees the current round
 while it is open, and for anyone else the survey does not exist (404, never 403, so a survey's existence stays secret)."""
 
-import uuid
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -9,6 +8,7 @@ from sqlalchemy.orm import Session
 from . import surveys
 from .auth import Viewer
 from .errors import Conflict, NotFound
+from .ids import parse_id
 from .models import Survey
 
 
@@ -17,19 +17,6 @@ class Access:
     survey: Survey
     is_author: bool
     is_participant: bool
-
-
-def parse_id(raw: str) -> str:
-    """A survey's or picture's id as the database holds it; anything else is not found."""
-    try:
-        # uuid.UUID also takes braces, urn: prefixes and missing dashes: only the spelling we hand out is an id
-        parsed = uuid.UUID(raw, version=4)
-    except ValueError:
-        raise NotFound("not_found") from None
-    if str(parsed) != raw.lower():
-        raise NotFound("not_found")
-    # The database holds the lower-case form
-    return str(parsed)
 
 
 def _find(db: Session, survey_id: str) -> Survey:

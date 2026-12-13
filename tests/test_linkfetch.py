@@ -1,6 +1,9 @@
 """A picture from a link: only from public addresses, pinned to the address that was checked. A fake resolver and
 httpx.MockTransport stand in for DNS and the web: no test touches the network."""
 
+import threading
+import time
+
 import httpx
 import picture_samples as samples
 import pytest
@@ -74,6 +77,16 @@ def refused(url, table=None, handler=None):
         ("ff02::1", False),
         ("::ffff:192.168.1.1", False),
         ("::ffff:127.0.0.1", False),
+        # NAT64 (well-known prefix) of a private and of a public address; the local-use NAT64 prefix
+        ("64:ff9b::c0a8:101", False),
+        ("64:ff9b::808:808", True),
+        ("64:ff9b:1::a00:1", False),
+        # 6to4 of a private address; IPv4-compatible (deprecated); site-local (deprecated); Teredo
+        ("2002:c0a8:101::1", False),
+        ("::192.168.1.1", False),
+        ("::8.8.8.8", False),
+        ("fec0::1", False),
+        ("2001:0:4136:e378:8000:63bf:3fff:fdd2", False),
         ("not an address", False),
     ],
 )
@@ -269,6 +282,46 @@ def test_overall_deadline_stops_a_slow_body(monkeypatch):
     assert code_of(lambda: fetch("http://example.org/x", handler=lambda r: httpx.Response(200, stream=Slow()))) == (
         "link_failed"
     )
+
+
+def test_slow_redirects_do_not_add_up_past_the_deadline(monkeypatch):
+    # Each hop's headers take 6 s: the second hop is never sent, as the 10 s are gone after it
+    now = [0.0]
+    monkeypatch.setattr(linkfetch.time, "monotonic", lambda: now[0])
+
+    def handler(request):
+        now[0] += 6
+        return httpx.Response(302, headers={"Location": "/weiter"})
+
+    code, rec = refused("http://example.org/x", handler=handler)
+    assert code == "link_failed"
+    assert len(rec.requests) == 2
+
+
+def test_slow_name_lookup_is_link_failed(monkeypatch):
+    monkeypatch.setattr(linkfetch, "TOTAL_SECONDS", 0.2)
+    release = threading.Event()
+
+    def resolve(host, port):
+        release.wait(5)
+        return [PUBLIC]
+
+    rec = Recorder(lambda request: httpx.Response(200, content=b"x"))
+    started = time.monotonic()
+    try:
+        assert code_of(lambda: linkfetch.fetch("http://example.org/x", resolve=resolve, transport=rec.transport)) == (
+            "link_failed"
+        )
+        assert time.monotonic() - started < 2
+    finally:
+        release.set()
+    assert rec.requests == []
+
+
+def test_asks_for_the_body_unpacked():
+    # A small packed body can unpack to far more than the limit before it is counted
+    _, rec = fetch("https://example.org/bild.jpg")
+    assert rec.requests[0].headers["accept-encoding"] == "identity"
 
 
 def test_connection_error_is_link_failed():

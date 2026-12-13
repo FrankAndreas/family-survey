@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import pictures, timeutil, visibility
+from . import ids, pictures, timeutil
 from .errors import Conflict, NotFound, Refused, Unprocessable
 from .limits import MAX_ITEM, MAX_ITEMS, MAX_PAIRS, MAX_QUESTION, MAX_TITLE
 from .models import (
@@ -76,6 +76,15 @@ def _clean(title: str | None, texts: list[str] | None) -> tuple[str | None, list
     return title, texts
 
 
+def _only_own_kind(kind: SurveyKind, items, question, pairs) -> None:
+    """A survey takes the fields of its own kind only: items for yes/no; question and pairs (or labels) for pictures.
+    The other kind's, sent along, would be lost without a word."""
+    if kind == SurveyKind.PICTURES and items:
+        raise Refused("fields_wrong_kind")
+    if kind == SurveyKind.YES_NO and (question is not None or pairs):
+        raise Refused("fields_wrong_kind")
+
+
 def _clean_question(question: str) -> str:
     question = question.strip()
     if not question:
@@ -88,7 +97,7 @@ def _clean_question(question: str) -> str:
 def _own_picture(db: Session, author: User, picture_id: str) -> str:
     """The id of one of the author's pictures; anyone else's, a missing or a malformed id is unknown."""
     try:
-        picture = db.get(Picture, visibility.parse_id(picture_id))
+        picture = db.get(Picture, ids.parse_id(picture_id))
     except NotFound:
         picture = None
     if picture is None or picture.owner_id != author.id:
@@ -178,8 +187,9 @@ def create_survey(
     question: str | None = None,
     pairs: list[Pair] | None = None,
 ) -> Survey:
-    """items for a yes/no survey, question and pairs for a picture survey; the other kind's are ignored."""
+    """items for a yes/no survey, question and pairs for a picture survey; the other kind's are refused."""
     kind = SurveyKind(kind)
+    _only_own_kind(kind, items, question, pairs)
     if kind == SurveyKind.PICTURES:
         title, _ = _clean(title, None)
         question, pairs = _clean_pairs(db, author, question, pairs or [])
@@ -215,24 +225,25 @@ def edit_open_round(
     add_ids: Sequence[int] = (),
     remove_ids: Sequence[int] = (),
     question: str | None = None,
-    labels: dict[int, tuple[str, str]] | None = None,
+    labels: Sequence[tuple[int, str, str]] | None = None,
 ) -> Round:
-    """items: a yes/no survey's wording; question and labels (by item id, the pairs to change): a picture survey's.
-    None: unchanged."""
+    """items: a yes/no survey's wording; question and labels ((item id, label A, label B) for the pairs to change):
+    a picture survey's. None: unchanged."""
     rnd = _open_round(survey)
     is_pictures = survey.kind == SurveyKind.PICTURES
     if is_pictures and items is not None:
         # A pair's text is made from its labels; its pictures stay as they are until the next round
         raise Conflict("pictures_fixed_while_open")
+    if not is_pictures:
+        _only_own_kind(survey.kind, None, question, labels)
     title, texts = _clean(title, None if items is None else [i.text for i in items])
     if is_pictures and question is not None:
         question = _clean_question(question)
     if is_pictures and labels is not None:
-        labels = {
-            item_id: (pictures.clean_label(a), pictures.clean_label(b)) for item_id, (a, b) in labels.items()
-        }
-        # Only the pairs whose labels changed need be given, but each must be one of the round's pairs
-        if not set(labels) <= {ri.item_id for ri in rnd.items}:
+        given = labels
+        labels = {item_id: (pictures.clean_label(a), pictures.clean_label(b)) for item_id, a, b in given}
+        # Only the pairs whose labels changed need be given, but each must be one of the round's pairs, once
+        if len(labels) != len(given) or not set(labels) <= {ri.item_id for ri in rnd.items}:
             raise Conflict("pictures_fixed_while_open")
     if title is not None:
         survey.title = title
@@ -244,13 +255,14 @@ def edit_open_round(
         for ri in rnd.items:
             if ri.item_id not in labels:
                 continue
-            ri.label_a, ri.label_b = labels[ri.item_id]
-            text = summary(ri.label_a, ri.label_b)
-            if text != ri.text:
+            new = labels[ri.item_id]
+            # The labels, not the summary line: ("a / b", "c") and ("a", "b / c") read alike but are not the same
+            if new != (ri.label_a or "", ri.label_b or ""):
                 # As for rewording: those who answered are asked to check
                 ri.previous_text = ri.text
                 ri.changed_at = now
-                ri.text = text
+                ri.text = summary(*new)
+            ri.label_a, ri.label_b = new
     if items is not None:
         # Answers hang on the entries: which ones are asked can only change with the next round
         by_id = {ri.item_id: ri for ri in rnd.items}
@@ -316,6 +328,7 @@ def send_again(
     if last.closed_at is None:
         raise Conflict("round_open")
     is_pictures = survey.kind == SurveyKind.PICTURES
+    _only_own_kind(survey.kind, items, question, pairs)
     if is_pictures:
         title, _ = _clean(title, None)
         question, pairs = _clean_pairs(db, survey.author, question, pairs or [])
@@ -432,16 +445,19 @@ def _pictures_of(db: Session, survey_id: str) -> set[str]:
 
 def only_here_pictures(db: Session, survey: Survey) -> int:
     """How many of the survey's pictures no other survey uses (in any round): those `delete` would remove."""
-    count = 0
-    for pid in _pictures_of(db, survey.id):
-        elsewhere = db.scalar(
-            select(RoundItem.round_id)
-            .join(Round, Round.id == RoundItem.round_id)
-            .where(Round.survey_id != survey.id, or_(RoundItem.picture_a_id == pid, RoundItem.picture_b_id == pid))
-            .limit(1)
+    mine = _pictures_of(db, survey.id)
+    if not mine:
+        return 0
+    rows = db.execute(
+        select(RoundItem.picture_a_id, RoundItem.picture_b_id)
+        .join(Round, Round.id == RoundItem.round_id)
+        .where(
+            Round.survey_id != survey.id,
+            or_(RoundItem.picture_a_id.in_(mine), RoundItem.picture_b_id.in_(mine)),
         )
-        count += elsewhere is None
-    return count
+    )
+    elsewhere = {pid for row in rows for pid in row}
+    return len(mine - elsewhere)
 
 
 def delete(db: Session, survey: Survey, *, with_pictures: bool = False) -> None:
