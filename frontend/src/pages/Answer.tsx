@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useBlocker, useParams } from 'react-router-dom';
 import { errorMessage, errorStatus } from '../api';
 import AnswerButtons from '../components/AnswerButtons';
+import PairChoice from '../components/PairChoice';
 import { errorCode, getSurvey, submitAnswers, type AnswerValue, type SurveyView } from '../surveys';
 import { BUTTON, CARD, ERROR, PAGE } from '../ui';
 
@@ -159,24 +160,34 @@ export default function Answer() {
                     {t('answer.submitted', { name: view.author.name })}
                 </p>
             )}
+            {view.kind === 'pictures' && <p className="text-xl font-medium">{view.question}</p>}
             <ul className="space-y-3">
-                {items.map((item) => (
+                {items.map((item, i) => (
                     <li
                         key={item.item_id}
                         className={`${CARD} space-y-3 ${item.changed_since_my_submit ? 'border-2 border-warning' : ''}`}
                     >
-                        <p className="text-lg font-medium">{item.text}</p>
+                        {view.kind === 'yes_no' && <p className="text-lg font-medium">{item.text}</p>}
                         {item.changed_since_my_submit && (
                             <p className="text-sm font-medium">
                                 <span aria-hidden>! </span>
-                                {t('answer.changed', { previous: item.previous_text ?? '' })}
+                                {t('answer.changed', { previous: item.previous_text || (view.kind === 'pictures' ? t('form.pair', { n: i + 1 }) : '') })}
                             </p>
                         )}
-                        <AnswerButtons
-                            itemText={item.text}
-                            value={answers[item.item_id] ?? null}
-                            onChange={(value) => setAnswers((now) => ({ ...now, [item.item_id]: value }))}
-                        />
+                        {view.kind === 'pictures' ? (
+                            <PairChoice
+                                item={item}
+                                number={i + 1}
+                                value={answers[item.item_id] as 'a' | 'b' | undefined}
+                                onChange={(value) => setAnswers((now) => ({ ...now, [item.item_id]: value }))}
+                            />
+                        ) : (
+                            <AnswerButtons
+                                itemText={item.text}
+                                value={answers[item.item_id] ?? null}
+                                onChange={(value) => setAnswers((now) => ({ ...now, [item.item_id]: value }))}
+                            />
+                        )}
                     </li>
                 ))}
             </ul>

@@ -3,6 +3,7 @@ import { answeredCount, initialState, toBody, validate, type FormState } from '.
 import type { SurveyView } from './surveys';
 import { LIMITS } from './surveySchema.test-helper';
 import { PICTURE_LIMITS } from './pictures.test-helper';
+import { QUESTION, pictureClosed, pictureOpen } from './pages/Pictures.test-helper';
 
 const person = (id: number, name: string) => ({ id, name, color: '#38bdf8' });
 const participant = (id: number, name: string, submitted: boolean, active = true) => ({
@@ -238,6 +239,52 @@ describe('toBody pictures', () => {
             items: [],
             pairs: [{ picture_a: 'p1', picture_b: 'p2', label_a: 'Strand', label_b: '' }],
             participants: [2],
+        });
+    });
+});
+
+describe('picture surveys: editing and sending again', () => {
+    const opened = pictureOpen;
+    const closedView = pictureClosed;
+
+    it('initialState builds the pairs from the round, keeping item ids, pictures and labels', () => {
+        const state = initialState('edit', opened);
+        expect(state.kind).toBe('pictures');
+        expect(state.question).toBe(QUESTION);
+        expect(state.items).toEqual([]);
+        expect(state.pairs.map((p) => [p.itemId, p.a?.pictureId, p.b?.pictureId, p.a?.label, p.b?.label])).toEqual([
+            [20, 'p-strand', 'p-berge', 'Strand', 'Berge'],
+            [21, 'p-katze', 'p-hund', '', ''],
+        ]);
+    });
+
+    it('edit sends the question and the labels that changed, and nothing else of the pairs', () => {
+        const state = initialState('edit', opened);
+        expect(toBody('edit', state, opened)).toEqual({ add: [], remove: [] });
+        state.question = ' Was mehr? ';
+        state.pairs[0].a!.label = ' Meer ';
+        expect(toBody('edit', state, opened)).toEqual({
+            add: [],
+            remove: [],
+            question: 'Was mehr?',
+            labels: [{ item_id: 20, label_a: 'Meer', label_b: 'Berge' }],
+        });
+    });
+
+    it('send again sends the question and the pairs with their item ids; a new pair has none', () => {
+        const state = initialState('again', closedView);
+        state.pairs.push({ key: 'new', itemId: null, a: { pictureId: 'p-x', label: 'X', category: '' }, b: { pictureId: 'p-y', label: '', category: '' } });
+        state.pairs[1].a = { pictureId: 'p-neu', label: 'Neu', category: '' };
+        expect(toBody('again', state, closedView)).toEqual({
+            title: 'Wochenende',
+            question: QUESTION,
+            items: [],
+            pairs: [
+                { item_id: 20, picture_a: 'p-strand', picture_b: 'p-berge', label_a: 'Strand', label_b: 'Berge' },
+                { item_id: 21, picture_a: 'p-neu', picture_b: 'p-hund', label_a: 'Neu', label_b: '' },
+                { item_id: null, picture_a: 'p-x', picture_b: 'p-y', label_a: 'X', label_b: '' },
+            ],
+            participants: [2, 3, 4],
         });
     });
 });

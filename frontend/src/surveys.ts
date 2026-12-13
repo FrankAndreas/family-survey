@@ -5,6 +5,7 @@ import type { Schemas } from './apiTypes';
 export type HomeOut = Schemas['HomeOut'];
 export type SurveyView = Schemas['SurveyView'];
 export type SurveyIn = Schemas['SurveyIn'];
+export type RoundItemOut = Schemas['RoundItemOut'];
 export type RoundEditIn = Schemas['RoundEditIn'];
 export type AgainIn = Schemas['AgainIn'];
 export type AnswerValue = Schemas['AnswerValue'];
@@ -20,8 +21,9 @@ export const editRound = async (id: string, body: RoundEditIn) =>
 export const closeRound = async (id: string) => (await api.post<SurveyView>(`/api/surveys/${id}/round/close`)).data;
 export const sendAgain = async (id: string, body: AgainIn) =>
     (await api.post<SurveyView>(`/api/surveys/${id}/rounds`, body)).data;
-export const deleteSurvey = async (id: string) => {
-    await api.delete(`/api/surveys/${id}`);
+// With deletePictures the survey's pictures that no other survey uses go too; otherwise all pictures stay
+export const deleteSurvey = async (id: string, deletePictures = false) => {
+    await api.delete(`/api/surveys/${id}`, { params: deletePictures ? { pictures: 'delete' } : undefined });
 };
 export const getResults = async (id: string) => (await api.get<ResultsOut>(`/api/surveys/${id}/results`)).data;
 export const getPeople = async () => (await api.get<PersonOut[]>('/api/users')).data;

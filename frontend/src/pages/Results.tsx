@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorMessage, errorStatus } from '../api';
 import ComparisonTable from '../components/ComparisonTable';
+import DeleteSurveyDialog from '../components/DeleteSurveyDialog';
 import { buildRows } from '../comparison';
 import { formatMoment } from '../format';
 import { closeRound, deleteSurvey, getResults, getSurvey, type ResultsOut, type SurveyView } from '../surveys';
@@ -19,6 +20,7 @@ export default function Results() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [confirming, setConfirming] = useState(false);
 
     const fetchBoth = useCallback(async (): Promise<Loaded> => {
         const [view, results] = await Promise.all([getSurvey(id), getResults(id)]);
@@ -88,10 +90,10 @@ export default function Results() {
             await closeRound(view.id);
             setData(await fetchBoth());
         });
-    const remove = () => {
-        if (!window.confirm(t('results.confirmDelete'))) return;
+    const remove = (deletePictures: boolean) => {
+        setConfirming(false);
         void act(async () => {
-            await deleteSurvey(view.id);
+            await deleteSurvey(view.id, deletePictures);
             await navigate('/');
         });
     };
@@ -137,10 +139,11 @@ export default function Results() {
             </div>
             <ComparisonTable rounds={rounds} rows={rows} />
             <div>
-                <button type="button" className={BUTTON_DANGER} disabled={busy} onClick={remove}>
+                <button type="button" className={BUTTON_DANGER} disabled={busy} onClick={() => setConfirming(true)}>
                     {t('results.delete')}
                 </button>
             </div>
+            {confirming && <DeleteSurveyDialog onlyHere={view.only_here_pictures} onConfirm={remove} onCancel={() => setConfirming(false)} />}
         </div>
     );
 }

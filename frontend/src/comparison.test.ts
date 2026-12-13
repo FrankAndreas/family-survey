@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { buildRows } from './comparison';
+import { buildRows, type PairCell, type YesNoCell } from './comparison';
 import { results, threeRounds } from './pages/Results.test-helper';
+import { pictureResults } from './pages/Pictures.test-helper';
 
+// A yes/no survey's cell
+const yn = (cell: unknown) => cell as YesNoCell;
 const names = (people: { name: string }[]) => people.map((p) => p.name);
 
 describe('buildRows', () => {
     it('an item missing in round 1 has null there', () => {
         const kino = buildRows(results).find((r) => r.itemId === 13)!;
         expect(kino.cells[0]).toBeNull();
-        expect(names(kino.cells[1]!.maybe)).toEqual(['Lena']);
+        expect(names(yn(kino.cells[1]).maybe)).toEqual(['Lena']);
     });
 
     it('a reworded item is one row with the newest text', () => {
@@ -29,11 +32,11 @@ describe('buildRows', () => {
 
     it('lists people per answer sorted by name, and who answered the old wording', () => {
         const wandern = buildRows(results).find((r) => r.itemId === 10)!;
-        expect(names(wandern.cells[0]!.yes)).toEqual(['Lena', 'Tim']);
-        expect(names(wandern.cells[0]!.maybe)).toEqual(['Mia']);
-        expect(wandern.cells[0]!.no).toEqual([]);
+        expect(names(yn(wandern.cells[0]).yes)).toEqual(['Lena', 'Tim']);
+        expect(names(yn(wandern.cells[0]).maybe)).toEqual(['Mia']);
+        expect(yn(wandern.cells[0]).no).toEqual([]);
         const see = buildRows(results).find((r) => r.itemId === 11)!;
-        expect(names(see.cells[1]!.no)).toEqual(['Lena']);
+        expect(names(yn(see.cells[1]).no)).toEqual(['Lena']);
         expect(names(see.cells[1]!.oldWording)).toEqual(['Lena']);
         expect(see.cells[0]!.oldWording).toEqual([]);
     });
@@ -41,5 +44,32 @@ describe('buildRows', () => {
     it('a present item nobody answered is an empty cell, not null', () => {
         const pizza = buildRows(threeRounds).find((r) => r.itemId === 14)!;
         expect(pizza.cells[2]).toEqual({ yes: [], maybe: [], no: [], oldWording: [] });
+    });
+});
+
+describe('buildRows for picture surveys', () => {
+    const rows = buildRows(pictureResults);
+
+    it('a pair row carries the pictures and labels of the newest round it appeared in', () => {
+        const strandBerge = rows.find((r) => r.itemId === 20)!;
+        expect(strandBerge.pair).toEqual({ pictureA: 'p-strand', pictureB: 'p-berge', labelA: 'Meer', labelB: 'Berge' });
+        expect(rows.find((r) => r.itemId === 22)!.pair).toEqual({ pictureA: 'p-katze', pictureB: 'p-hund', labelA: '', labelB: '' });
+        expect(buildRows(results)[0].pair).toBeNull();
+    });
+
+    it('cells count A and B with the names per side', () => {
+        const cell = rows.find((r) => r.itemId === 20)!.cells[0] as PairCell;
+        expect([cell.a, cell.b]).toEqual([3, 1]);
+        expect(names(cell.names.a)).toEqual(['Lena', 'Mia', 'Tim']);
+        expect(names(cell.names.b)).toEqual(['Admin']);
+        const second = rows.find((r) => r.itemId === 20)!.cells[1] as PairCell;
+        expect([second.a, second.b]).toEqual([0, 1]);
+        expect(names(second.oldWording)).toEqual(['Lena']);
+    });
+
+    it('a pair replaced in round 2 ends its row after round 1', () => {
+        expect(rows.map((r) => r.itemId)).toEqual([20, 23, 22]);
+        expect(rows.find((r) => r.itemId === 22)!.cells[1]).toBeNull();
+        expect(rows.find((r) => r.itemId === 23)!.cells[0]).toBeNull();
     });
 });

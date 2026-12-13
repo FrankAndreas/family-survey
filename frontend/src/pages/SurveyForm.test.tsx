@@ -5,13 +5,14 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as pictures from '../pictures';
-import { berge, strand, PICTURE_LIMITS } from '../pictures.test-helper';
+import { berge, pizza, strand, PICTURE_LIMITS } from '../pictures.test-helper';
 import * as surveys from '../surveys';
 import * as surveySchema from '../surveySchema';
 import { sampleSchema } from '../surveySchema.test-helper';
 import { fenced, ferien, twice } from '../surveyImport.test-helper';
 import { failure } from './Answer.test-helper';
 import SurveyForm from './SurveyForm';
+import { pictureClosed, pictureOpen, QUESTION } from './Pictures.test-helper';
 import { againBody, closed, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
 
 vi.mock('../surveys', async (original) => ({
@@ -315,5 +316,59 @@ describe('picture surveys', () => {
             pairs: [{ picture_a: strand.id, picture_b: berge.id, label_a: strand.label, label_b: berge.label }],
         });
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1/results'));
+    });
+});
+
+describe('picture surveys: edit and send again', () => {
+    it('edit: question and labels change; pictures, pairs and the kind are fixed, and the form says so', async () => {
+        getSurvey.mockResolvedValue(pictureOpen);
+        editRound.mockResolvedValue(pictureOpen);
+        const user = userEvent.setup();
+        const router = show('/s/s1/edit');
+        const question = await screen.findByLabelText('Frage');
+        expect(question).toHaveValue(QUESTION);
+        expect(screen.getAllByLabelText('Beschriftung A').map((e) => (e as HTMLInputElement).value)).toEqual(['Strand', '']);
+        expect(screen.queryByRole('radio', { name: 'Bilder vergleichen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Bild ändern' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Paar hinzufügen|Paar 1 entfernen|Paar 1 nach unten/ })).not.toBeInTheDocument();
+        expect(screen.getByText(/lassen sich nur die Beschriftungen ändern/)).toBeInTheDocument();
+        await user.clear(question);
+        await user.type(question, 'Was mehr?');
+        await user.clear(screen.getAllByLabelText('Beschriftung A')[0]);
+        await user.type(screen.getAllByLabelText('Beschriftung A')[0], 'Meer');
+        await user.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+        await waitFor(() =>
+            expect(editRound).toHaveBeenCalledWith('s1', {
+                add: [],
+                remove: [],
+                question: 'Was mehr?',
+                labels: [{ item_id: 20, label_a: 'Meer', label_b: 'Berge' }],
+            }),
+        );
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+
+    it('send again: pairs carry over, a picture can be replaced, a pair added and removed', async () => {
+        getSurvey.mockResolvedValue(pictureClosed);
+        sendAgain.mockResolvedValue(pictureClosed);
+        vi.mocked(pictures.uploadPicture).mockResolvedValue(pizza);
+        const user = userEvent.setup();
+        show('/s/s1/again');
+        expect(await screen.findByLabelText('Frage')).toHaveValue(QUESTION);
+        expect(await screen.findAllByRole('button', { name: 'Bild ändern' })).toHaveLength(4);
+        await user.click(screen.getAllByRole('button', { name: 'Bild ändern' })[0]);
+        await user.upload(screen.getAllByLabelText('Datei wählen')[0], new File(['x'], 'strand.png', { type: 'image/png' }));
+        await waitFor(() => expect(screen.getAllByLabelText('Beschriftung A')[0]).toHaveValue('Pizza'));
+        await user.click(screen.getByRole('button', { name: 'Paar 2 entfernen' }));
+        await user.click(screen.getByRole('button', { name: 'Neue Runde starten' }));
+        await waitFor(() =>
+            expect(sendAgain).toHaveBeenCalledWith('s1', {
+                title: pictureClosed.title,
+                question: QUESTION,
+                items: [],
+                pairs: [{ item_id: 20, picture_a: pizza.id, picture_b: 'p-berge', label_a: 'Pizza', label_b: 'Berge' }],
+                participants: [2, 3, 4],
+            }),
+        );
     });
 });

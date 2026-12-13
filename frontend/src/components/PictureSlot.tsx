@@ -22,6 +22,11 @@ type Props = {
     limits: PictureLimits;
     side: 'A' | 'B';
     pairNumber: number;
+    // The picture came with the round (edit, send again): its collection label and category aren't known here, so
+    // neither is saved to the picture from this slot until another picture is taken
+    carried?: boolean;
+    // In an open round the picture can't be swapped, only its label changed
+    locked?: boolean;
 };
 
 const size = (text: string) => [...text].length;
@@ -30,13 +35,14 @@ const asValue = (p: PictureOut): SlotValue => ({ pictureId: p.id, label: p.label
 // One side of a pair. Empty: the four ways to add a picture (file, paste, link, my pictures); filled: the picture
 // with its label and category. The picture's own label and category (as saved in the collection) are kept apart from
 // the slot's label: a label typed in is saved to the picture only if it had none, a category always is
-export default function PictureSlot({ value, onChange, limits, side, pairNumber }: Props) {
+export default function PictureSlot({ value, onChange, limits, side, pairNumber, carried = false, locked = false }: Props) {
     const { t } = useTranslation();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [link, setLink] = useState('');
     const [picking, setPicking] = useState(false);
     const [suggestions, setSuggestions] = useState<string[]>([]);
+    const [fromRound, setFromRound] = useState(carried && value !== null);
     // The picture's label and category in the collection; null: not known (the picture came with the form)
     const saved = useRef<{ label: string | null; category: string | null }>({ label: null, category: null });
     // The newest value, for a save that finishes after more typing
@@ -47,6 +53,7 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber 
 
     function take(picture: PictureOut) {
         saved.current = { label: picture.label, category: picture.category };
+        setFromRound(false);
         setError(null);
         onChange(asValue(picture));
     }
@@ -145,23 +152,27 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber 
                         onChange={(e) => onChange({ ...value, label: e.target.value })}
                         onBlur={labelDone}
                     />
-                    <input
-                        className={INPUT}
-                        aria-label={t('pictures.category', sideName)}
-                        list={`categories-${pairNumber}-${side}`}
-                        value={value.category}
-                        onFocus={() => void loadSuggestions()}
-                        onChange={(e) => onChange({ ...value, category: e.target.value })}
-                        onBlur={categoryDone}
-                    />
+                    {!fromRound && (
+                        <input
+                            className={INPUT}
+                            aria-label={t('pictures.category', sideName)}
+                            list={`categories-${pairNumber}-${side}`}
+                            value={value.category}
+                            onFocus={() => void loadSuggestions()}
+                            onChange={(e) => onChange({ ...value, category: e.target.value })}
+                            onBlur={categoryDone}
+                        />
+                    )}
                     <datalist id={`categories-${pairNumber}-${side}`}>
                         {suggestions.map((name) => (
                             <option key={name} value={name} />
                         ))}
                     </datalist>
-                    <button type="button" className={BUTTON_SECONDARY} onClick={() => onChange(null)}>
-                        {t('pictures.change')}
-                    </button>
+                    {!locked && (
+                        <button type="button" className={BUTTON_SECONDARY} onClick={() => onChange(null)}>
+                            {t('pictures.change')}
+                        </button>
+                    )}
                 </>
             ) : (
                 <>
