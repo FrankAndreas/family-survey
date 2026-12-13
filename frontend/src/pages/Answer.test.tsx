@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as surveys from '../surveys';
 import Answer from './Answer';
-import { asAuthor, authorAndParticipant, failure, reworded, submitted, survey } from './Answer.test-helper';
+import { asAuthor, authorAndParticipant, closedForAuthor, failure, reworded, rewordedLater, submitted, survey } from './Answer.test-helper';
 
 // Only the two calls the page makes are replaced: errorCode stays real
 vi.mock('../surveys', async (original) => ({
@@ -64,7 +64,7 @@ describe('answer page', () => {
         await user.click(choice('Wandern', 'Ja'));
         await user.click(choice('See', 'Nein'));
         await user.click(submit());
-        expect(submitAnswers).toHaveBeenCalledWith('s1', { 10: 'yes', 11: 'no' });
+        expect(submitAnswers).toHaveBeenCalledWith('s1', survey, { 10: 'yes', 11: 'no' });
         expect(
             await screen.findByText('Abgeschickt. Du kannst deine Antworten ändern, bis Admin die Umfrage schliesst.'),
         ).toBeInTheDocument();
@@ -185,5 +185,50 @@ describe('answer page', () => {
         show();
         const link = await screen.findByRole('link', { name: 'Ergebnis ansehen' });
         expect(link).toHaveAttribute('href', '/s/s1/results');
+    });
+
+    it('409 survey_changed reloads, keeps the choices, shows the new wording and a notice', async () => {
+        getSurvey.mockResolvedValueOnce(submitted).mockResolvedValueOnce(rewordedLater);
+        submitAnswers.mockRejectedValue(failure(409, 'survey_changed'));
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('See');
+        await user.click(choice('See', 'Vielleicht'));
+        await user.click(submit());
+        expect(await screen.findByText('Badesee')).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent('Die Umfrage wurde inzwischen geändert. Bitte prüfe deine Antworten und schicke sie nochmals ab.');
+        expect(screen.getByText('Geändert, vorher: «See»')).toBeInTheDocument();
+        expect(getSurvey).toHaveBeenCalledTimes(2);
+        // What the person chose stays, also on the reworded entry
+        expect(choice('Badesee', 'Vielleicht')).toHaveAttribute('aria-pressed', 'true');
+        expect(choice('Wandern', 'Ja')).toHaveAttribute('aria-pressed', 'true');
+        // The next submit carries the reloaded view
+        submitAnswers.mockResolvedValue(submitted);
+        await user.click(submit());
+        expect(submitAnswers).toHaveBeenLastCalledWith('s1', rewordedLater, { 10: 'yes', 11: 'maybe' });
+    });
+
+    it('a closed round opened by its author who is a participant shows the closed card, no buttons', async () => {
+        getSurvey.mockResolvedValue(closedForAuthor);
+        show();
+        expect(await screen.findByText('Inzwischen geschlossen')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Abschicken' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('group', { name: 'Wandern' })).not.toBeInTheDocument();
+    });
+
+    it('does not ask before leaving once the round turned out to be closed', async () => {
+        getSurvey.mockResolvedValue(survey);
+        submitAnswers.mockRejectedValue(failure(409, 'round_closed'));
+        const confirm = vi.spyOn(window, 'confirm');
+        const user = userEvent.setup();
+        const router = show();
+        await screen.findByText('Wandern');
+        await user.click(choice('Wandern', 'Ja'));
+        await user.click(choice('See', 'Nein'));
+        await user.click(submit());
+        await screen.findByRole('alert');
+        await router.navigate('/');
+        expect(confirm).not.toHaveBeenCalled();
+        expect(router.state.location.pathname).toBe('/');
     });
 });

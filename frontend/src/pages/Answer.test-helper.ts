@@ -51,3 +51,20 @@ export function failure(status: number, detail: unknown): AxiosError {
     const response = { status, data: { detail }, statusText: '', headers: {}, config: {} } as AxiosResponse;
     return new AxiosError('failed', 'ERR_BAD_REQUEST', undefined, undefined, response);
 }
+
+// Item 11 was reworded after this page was loaded: the reload shows the new wording with a new changed_at
+export const rewordedLater: SurveyView = {
+    ...submitted,
+    round: {
+        ...survey.round,
+        items: [
+            survey.round.items[0],
+            { ...survey.round.items[1], text: 'Badesee', changed_at: '2026-12-03T10:00:00Z', previous_text: 'See', changed_since_my_submit: true },
+        ],
+    },
+};
+
+export const closedForAuthor: SurveyView = {
+    ...authorAndParticipant,
+    round: { ...survey.round, closed_at: '2026-12-05T10:00:00Z' },
+};
