@@ -108,7 +108,7 @@ def edit_open_round(
         by_id = {ri.item_id: ri for ri in rnd.items}
         ids = [i.item_id for i in items]
         if len(ids) != len(by_id) or set(ids) != set(by_id):
-            raise Refused("items_fixed_while_open")
+            raise Conflict("items_fixed_while_open")
         now = timeutil.utcnow()
         for text, entry in zip(texts, items):
             ri = by_id[entry.item_id]
