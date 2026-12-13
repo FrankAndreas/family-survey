@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
+import * as pictures from '../pictures';
+import { berge, strand, PICTURE_LIMITS } from '../pictures.test-helper';
 import * as surveys from '../surveys';
 import * as surveySchema from '../surveySchema';
 import { sampleSchema } from '../surveySchema.test-helper';
@@ -19,6 +21,11 @@ vi.mock('../surveys', async (original) => ({
     createSurvey: vi.fn(),
     editRound: vi.fn(),
     sendAgain: vi.fn(),
+}));
+vi.mock('../pictures', async (original) => ({
+    ...(await original<typeof import('../pictures')>()),
+    loadPictureLimits: vi.fn(),
+    uploadPicture: vi.fn(),
 }));
 vi.mock('../surveySchema', async (original) => ({
     ...(await original<typeof import('../surveySchema')>()),
@@ -39,6 +46,7 @@ beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(surveys.getPeople).mockResolvedValue(people);
     loadSchema.mockResolvedValue(loaded());
+    vi.mocked(pictures.loadPictureLimits).mockResolvedValue(PICTURE_LIMITS);
 });
 
 function show(path: string) {
@@ -240,5 +248,72 @@ describe('import from JSON', () => {
         await user.click(screen.getByRole('button', { name: 'Trotzdem übernehmen' }));
         expect(screen.getByLabelText('Titel')).toHaveValue(JSON.parse(twice).title);
         expect(screen.getByRole('alert')).toHaveTextContent('Zwei Punkte sind gleich.');
+    });
+});
+
+describe('picture surveys', () => {
+    const choose = async (user: ReturnType<typeof userEvent.setup>, kind: 'Bilder vergleichen' | 'Ja / Vielleicht / Nein') =>
+        user.click(await screen.findByRole('radio', { name: kind }));
+
+    it('the kind choice is there in new mode only', async () => {
+        show('/new');
+        expect(await screen.findByRole('radio', { name: 'Bilder vergleichen' })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: 'Ja / Vielleicht / Nein' })).toBeChecked();
+    });
+
+    it('is not offered when editing', async () => {
+        getSurvey.mockResolvedValue(open);
+        show('/s/s1/edit');
+        await screen.findByDisplayValue('Wandern');
+        expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    });
+
+    it('"Bilder vergleichen" shows the question with the default and one empty pair; no import', async () => {
+        const user = userEvent.setup();
+        show('/new');
+        expect(await screen.findByRole('button', { name: 'JSON importieren' })).toBeInTheDocument();
+        await choose(user, 'Bilder vergleichen');
+        expect(await screen.findByLabelText('Frage')).toHaveValue('Welches gefällt dir besser?');
+        expect(screen.getAllByRole('group', { name: /^Bild [AB], Paar/ })).toHaveLength(2);
+        expect(screen.queryByRole('button', { name: 'JSON importieren' })).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Punkt 1')).not.toBeInTheDocument();
+        // Back: the items again
+        await choose(user, 'Ja / Vielleicht / Nein');
+        expect(screen.getByLabelText('Punkt 1')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'JSON importieren' })).toBeInTheDocument();
+    });
+
+    it('an incomplete pair is shown, nothing is sent', async () => {
+        const user = userEvent.setup();
+        show('/new');
+        await choose(user, 'Bilder vergleichen');
+        await user.type(screen.getByLabelText('Titel'), 'Ferien');
+        await user.click(chip('Lena'));
+        await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Bei einem Paar fehlt ein Bild.');
+        expect(createSurvey).not.toHaveBeenCalled();
+    });
+
+    it('saving sends the picture body', async () => {
+        createSurvey.mockResolvedValue('n1');
+        vi.mocked(pictures.uploadPicture).mockResolvedValueOnce(strand).mockResolvedValueOnce(berge);
+        const user = userEvent.setup();
+        const router = show('/new');
+        await choose(user, 'Bilder vergleichen');
+        await user.type(screen.getByLabelText('Titel'), 'Ferien');
+        await user.click(chip('Lena'));
+        await user.upload(screen.getAllByLabelText('Datei wählen')[0], new File(['x'], 'strand.png', { type: 'image/png' }));
+        await screen.findByDisplayValue('Strand');
+        await user.upload(screen.getByLabelText('Datei wählen'), new File(['x'], 'berge.png', { type: 'image/png' }));
+        await screen.findByDisplayValue('Berge');
+        await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
+        expect(createSurvey).toHaveBeenCalledWith({
+            ...newBody,
+            kind: 'pictures',
+            question: 'Welches gefällt dir besser?',
+            items: [],
+            pairs: [{ picture_a: strand.id, picture_b: berge.id, label_a: strand.label, label_b: berge.label }],
+        });
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1/results'));
     });
 });
