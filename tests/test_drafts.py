@@ -3,7 +3,8 @@
 import pytest
 from api_setup import World
 
-from app import models
+from app import models, surveys
+from app.errors import Conflict
 
 
 @pytest.fixture
@@ -185,3 +186,31 @@ def test_picture_in_draft_counts_as_used(w):
     assert w.call("Admin", "DELETE", f"/api/pictures/{a}").status_code == 409
     assert w.call("Admin", "DELETE", f"/api/surveys/{sid}?pictures=delete").status_code == 204
     assert w.call("Admin", "GET", f"/api/pictures/{a}").status_code == 404
+
+
+def stale(db, sid):
+    """The survey as a request that read it before another tab sent it: its round still looks unsent."""
+    survey = db.get(models.Survey, sid)
+    assert surveys.is_draft(survey)
+    return survey
+
+
+def test_save_racing_a_send_is_refused(w, db):
+    sid = draft(w, title="Ausflug", items=["Zoo"])
+    survey = stale(db, sid)
+    assert send(w, sid).status_code == 200
+    with pytest.raises(Conflict) as refusal:
+        surveys.save_draft(db, survey.author, survey, kind="yes_no", title="Anders", items=["Kino"], question=None,
+                           pairs=[])
+    assert refusal.value.code == "already_sent"
+    db.rollback()
+    assert texts(w.view("Admin", sid).json()) == ["Zoo"]
+
+
+def test_two_sends_racing_refuse_the_second(w, db):
+    sid = draft(w, title="Ausflug", items=["Zoo"])
+    survey = stale(db, sid)
+    assert send(w, sid).status_code == 200
+    with pytest.raises(Conflict) as refusal:
+        surveys.send_draft(db, survey, [w.id["Tim"]])
+    assert refusal.value.code == "already_sent"

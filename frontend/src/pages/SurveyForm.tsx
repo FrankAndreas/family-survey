@@ -8,7 +8,7 @@ import ItemListEditor from '../components/ItemListEditor';
 import PairListEditor from '../components/PairListEditor';
 import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
 import { loadPictureLimits, type PictureLimits } from '../pictures';
-import { answeredCount, initialState, newPair, toBody, toDraftBody, validate, validateDraft, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
+import { answeredCount, initialState, newItem, newPair, toBody, toDraftBody, validate, validateDraft, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
 import { loadSchema, type Limits } from '../surveySchema';
 import { createDraft, createSurvey, deleteSurvey, editRound, getPeople, getSurvey, saveDraft, sendAgain, sendDraft, type PersonOut, type SurveyView } from '../surveys';
 import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
@@ -200,7 +200,9 @@ export default function SurveyForm() {
             if (mode === 'new') target = await createSurvey(toBody('new', state!));
             else if (mode === 'draft') {
                 // What the form shows is what is sent: saved first, then sent as it is stored
-                await saveDraft(id, toDraftBody(state!));
+                setView(await saveDraft(id, toDraftBody(state!)));
+                // Saved even if sending is refused: leaving then loses nothing
+                setStart(JSON.stringify(state));
                 await sendDraft(id, state!.participants);
             }
             else if (mode === 'edit') await editRound(id, toBody('edit', state!, view!));
@@ -250,12 +252,13 @@ export default function SurveyForm() {
         }
     }
 
-    // Only in new mode, and only then the pair lists have pairs to fill
+    // In a new survey or a draft; the list switched to gets a row to fill if it has none
     const chooseKind = (kind: SurveyKind) =>
         setState({
             ...state,
             kind,
             question: state.question || (kind === 'pictures' ? t('form.defaultQuestion') : ''),
+            items: kind === 'yes_no' && state.items.length === 0 ? [newItem()] : state.items,
             pairs: kind === 'pictures' && state.pairs.length === 0 ? [newPair()] : state.pairs,
         });
     const pictures = state.kind === 'pictures';
@@ -399,7 +402,7 @@ export default function SurveyForm() {
                     {t('form.cancel')}
                 </Link>
                 {mode === 'draft' && (
-                    <button type="button" className={`${BUTTON_DANGER} min-h-12`} onClick={() => setConfirmingDelete(true)}>
+                    <button type="button" className={`${BUTTON_DANGER} min-h-12`} disabled={saving} onClick={() => setConfirmingDelete(true)}>
                         {t('results.delete')}
                     </button>
                 )}

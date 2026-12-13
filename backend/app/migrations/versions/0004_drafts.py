@@ -20,7 +20,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Drafts have no date to give: they go
-    op.execute("DELETE FROM surveys WHERE id IN (SELECT survey_id FROM rounds WHERE opened_at IS NULL)")
+    # Drafts have no date to give: they go. Migrations run with link checking off (database_setup.run), so nothing
+    # cascades: the children first
+    drafts = "SELECT survey_id FROM rounds WHERE opened_at IS NULL"
+    rounds = "SELECT id FROM rounds WHERE opened_at IS NULL"
+    for table in ("answers", "submissions", "round_participants", "round_items"):
+        op.execute(f"DELETE FROM {table} WHERE round_id IN ({rounds})")
+    op.execute(f"DELETE FROM items WHERE survey_id IN ({drafts})")
+    op.execute(f"DELETE FROM surveys WHERE id IN ({drafts})")
+    op.execute("DELETE FROM rounds WHERE opened_at IS NULL")
     with op.batch_alter_table("rounds") as batch:
         batch.alter_column("opened_at", existing_type=sa.DateTime(), nullable=False)

@@ -91,3 +91,29 @@ def test_0004_keeps_rounds_as_they_were(tmp_path):
         rows = conn.exec_driver_sql("SELECT opened_at, closed_at FROM rounds ORDER BY survey_id").all()
     assert rows == [("2026-11-01 09:00:00", None), ("2026-11-01 09:00:00", "2026-11-02 08:00:00")]
     assert {c["name"]: c["nullable"] for c in inspect(engine).get_columns("rounds")}["opened_at"] is True
+
+
+def test_0004_downgrade_removes_drafts_completely(tmp_path):
+    engine = _migrated(tmp_path)
+    sent, draft = "a" * 8 + "-0000-4000-8000-" + "0" * 12, "d" * 8 + "-0000-4000-8000-" + "0" * 12
+    with engine.begin() as conn:
+        run = conn.exec_driver_sql
+        run("INSERT INTO users (id, hub_id, name, name_key, role, is_active, created_at) "
+            "VALUES (1, 1, 'Admin', 'admin', 'PARENT', 1, '2026-10-30 12:00:00')")
+        for sid, opened in ((sent, "2026-11-01 09:00:00"), (draft, None)):
+            run("INSERT INTO surveys (id, author_id, title, kind, created_at) "
+                f"VALUES ('{sid}', 1, 'Ausflug', 'yes_no', '2026-10-30 12:00:00')")
+            run("INSERT INTO rounds (survey_id, number, opened_at) VALUES (?, 1, ?)", (sid, opened))
+            item = run("INSERT INTO items (survey_id) VALUES (?)", (sid,)).lastrowid
+            rnd = run("SELECT id FROM rounds WHERE survey_id = ?", (sid,)).scalar()
+            run("INSERT INTO round_items (round_id, item_id, position, text) VALUES (?, ?, 0, 'Zoo')", (rnd, item))
+
+    database_setup.run(engine, command.downgrade, "0003")
+
+    with engine.connect() as conn:
+        run = conn.exec_driver_sql
+        assert run("SELECT id FROM surveys").scalars().all() == [sent]
+        for table in ("rounds", "items"):
+            assert run(f"SELECT survey_id FROM {table}").scalars().all() == [sent], table
+        assert run("SELECT count(*) FROM round_items").scalar() == 1
+        assert run("PRAGMA foreign_key_check").all() == []

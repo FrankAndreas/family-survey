@@ -35,6 +35,7 @@ function show() {
             { path: '/s/:id/results', element: <Results /> },
             { path: '/s/:id/edit', element: null },
             { path: '/s/:id/again', element: null },
+            { path: '/s/:id/draft', element: null },
             { path: '/', element: null },
         ],
         { initialEntries: ['/s/s1/results'] },
@@ -48,6 +49,13 @@ const open = () => {
 };
 
 describe('results page', () => {
+    it('a draft has no results: its author is taken to the draft form', async () => {
+        getSurvey.mockResolvedValue(openView);
+        getResults.mockRejectedValue(failure(409, 'not_sent_yet'));
+        const router = show();
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/draft'));
+    });
+
     it('open round: who has submitted and who has not, with Schliessen and Bearbeiten', async () => {
         open();
         show();

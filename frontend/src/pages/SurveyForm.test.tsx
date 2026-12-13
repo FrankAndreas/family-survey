@@ -257,6 +257,42 @@ describe('drafts', () => {
         await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     });
 
+    it('a picture draft switched to yes/no has a row to type into', async () => {
+        getSurvey.mockResolvedValue({ ...draftView, kind: 'pictures', question: '', round: { ...draftView.round, items: [] } });
+        const user = userEvent.setup();
+        show('/s/d1/draft');
+        await user.click(await screen.findByRole('radio', { name: 'Ja / Vielleicht / Nein' }));
+        expect(screen.getByLabelText('Punkt 1')).toBeInTheDocument();
+    });
+
+    it('saved but not started: leaving does not ask about changes already saved', async () => {
+        getSurvey.mockResolvedValue(draftView);
+        saveDraft.mockResolvedValue({ ...draftView, title: DRAFT_TITLE });
+        sendDraft.mockRejectedValue(failure(400, 'unknown_person'));
+        const ask = vi.spyOn(window, 'confirm');
+        const user = userEvent.setup();
+        const router = show('/s/d1/draft');
+        await user.type(await screen.findByLabelText('Titel'), DRAFT_TITLE);
+        await user.click(sendButton());
+        await user.click(chip('Lena'));
+        await user.click(sendButton());
+        await screen.findByRole('alert');
+        await user.click(screen.getByRole('link', { name: 'Abbrechen' }));
+        await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+        expect(ask).not.toHaveBeenCalled();
+        ask.mockRestore();
+    });
+
+    it('delete waits while a save is on its way', async () => {
+        getSurvey.mockResolvedValue(draftView);
+        saveDraft.mockReturnValue(new Promise(() => {}));
+        const user = userEvent.setup();
+        show('/s/d1/draft');
+        await screen.findByDisplayValue('Wandern');
+        await user.click(saveButton());
+        expect(screen.getByRole('button', { name: 'Löschen' })).toBeDisabled();
+    });
+
     it('a sent survey at the draft address goes to its results; a draft at edit goes to the draft', async () => {
         getSurvey.mockResolvedValue(open);
         const router = show('/s/s1/draft');

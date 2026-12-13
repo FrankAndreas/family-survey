@@ -26,6 +26,7 @@ function show() {
         [
             { path: '/s/:id', element: <Answer /> },
             { path: '/s/:id/results', element: null },
+            { path: '/s/:id/draft', element: null },
             { path: '/', element: null },
         ],
         { initialEntries: ['/s/s1'] },
@@ -42,6 +43,12 @@ const choice = (item: string, answer: string) => {
 };
 
 describe('answer page', () => {
+    it("the author's own draft goes to the draft form", async () => {
+        getSurvey.mockResolvedValue({ ...asAuthor, draft: true, round: { ...asAuthor.round, opened_at: null } });
+        const router = show();
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/draft'));
+    });
+
     it('Submit is disabled until every item has an answer', async () => {
         getSurvey.mockResolvedValue(survey);
         const user = userEvent.setup();

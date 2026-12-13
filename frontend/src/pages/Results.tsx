@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { errorMessage, errorStatus } from '../api';
 import ComparisonTable from '../components/ComparisonTable';
 import DeleteSurveyDialog from '../components/DeleteSurveyDialog';
 import { buildRows } from '../comparison';
 import { formatMoment } from '../format';
-import { closeRound, deleteSurvey, getResults, getSurvey, type ResultsOut, type SurveyView } from '../surveys';
+import { closeRound, deleteSurvey, errorCode, getResults, getSurvey, type ResultsOut, type SurveyView } from '../surveys';
 import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, PAGE } from '../ui';
 
 type Loaded = { view: SurveyView; results: ResultsOut };
@@ -17,6 +17,8 @@ export default function Results() {
     const { id = '' } = useParams();
     const [data, setData] = useState<Loaded | null>(null);
     const [gone, setGone] = useState(false);
+    // Not started yet: a draft has no results, its form is the place to be
+    const [draft, setDraft] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -36,6 +38,7 @@ export default function Results() {
             .catch((e: unknown) => {
                 if (!current) return;
                 if (errorStatus(e) === 404) setGone(true);
+                else if (errorCode(e) === 'not_sent_yet') setDraft(true);
                 else setLoadError(errorMessage(e));
             });
         return () => {
@@ -45,6 +48,7 @@ export default function Results() {
 
     const rows = useMemo(() => (data ? buildRows(data.results) : []), [data]);
 
+    if (draft) return <Navigate to={`/s/${id}/draft`} replace />;
     if (gone) {
         return (
             <div className={`${PAGE} space-y-4`}>
