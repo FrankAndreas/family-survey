@@ -1,3 +1,4 @@
+from alembic import command
 from sqlalchemy import create_engine, inspect
 
 from app import database_setup, models
@@ -12,7 +13,7 @@ def _migrated(tmp_path):
 def test_fresh_database_upgrades_to_head(tmp_path):
     engine = _migrated(tmp_path)
     assert {"users", "alembic_version"} <= set(inspect(engine).get_table_names())
-    assert database_setup.HEAD == "0001"
+    assert database_setup.HEAD == "0002"
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == database_setup.HEAD
 
@@ -41,3 +42,30 @@ def test_one_open_round_index_is_partial(tmp_path):
     with _migrated(tmp_path).connect() as conn:
         sql = conn.exec_driver_sql("SELECT sql FROM sqlite_master WHERE name = 'ix_one_open_round'").scalar()
     assert "closed_at IS NULL" in sql
+
+
+def test_0002_keeps_existing_surveys_as_yes_no(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path}/m.db")
+    database_setup.run(engine, command.upgrade, "0001")
+    with engine.begin() as conn:
+        run = conn.exec_driver_sql
+        run("INSERT INTO users (id, hub_id, name, name_key, role, is_active, created_at) "
+            "VALUES (1, 1, 'Admin', 'admin', 'PARENT', 1, '2026-10-30 12:00:00')")
+        run("INSERT INTO surveys (id, author_id, title, created_at) "
+            "VALUES ('6f1c2d4e-8a9b-4c3d-9e8f-1a2b3c4d5e6f', 1, 'Ausflug', '2026-10-30 12:00:00')")
+        run("INSERT INTO items (id, survey_id) VALUES (1, '6f1c2d4e-8a9b-4c3d-9e8f-1a2b3c4d5e6f')")
+        run("INSERT INTO rounds (id, survey_id, number, opened_at) "
+            "VALUES (1, '6f1c2d4e-8a9b-4c3d-9e8f-1a2b3c4d5e6f', 1, '2026-10-30 12:00:00')")
+        run("INSERT INTO round_items (round_id, item_id, position, text) VALUES (1, 1, 1, 'Zoo')")
+        run("INSERT INTO answers (round_id, item_id, user_id, value) VALUES (1, 1, 1, 'maybe')")
+
+    database_setup.setup(engine)
+
+    with engine.connect() as conn:
+        run = conn.exec_driver_sql
+        assert run("SELECT kind, question FROM surveys").all() == [("yes_no", None)]
+        assert run("SELECT round_id, item_id, user_id, value FROM answers").all() == [(1, 1, 1, "maybe")]
+        assert run("SELECT text, picture_a_id, picture_b_id, label_a, label_b FROM round_items").all() == [
+            ("Zoo", None, None, None, None)
+        ]
+        assert run("PRAGMA foreign_key_check").all() == []

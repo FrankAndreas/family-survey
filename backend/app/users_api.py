@@ -4,7 +4,7 @@ managed there; the surveys only read them."""
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from . import auth, config, hub, hub_people, models, schemas
+from . import auth, config, hub, hub_people, limits, models, schemas
 from .database import get_db
 from .http_errors import api_error
 
@@ -22,6 +22,13 @@ def public_config(request: Request):
         hub_public_url=public_url,
         logout_url="/cdn-cgi/access/logout" if outside else f"{public_url}/logout",
         default_language=config.default_language(),
+        picture_limits=schemas.PictureLimits(
+            max_question=limits.MAX_QUESTION,
+            max_label=limits.MAX_LABEL,
+            max_category=limits.MAX_CATEGORY,
+            max_pairs=limits.MAX_PAIRS,
+            max_upload_bytes=limits.MAX_UPLOAD_BYTES,
+        ),
     )
 
 

@@ -33,10 +33,21 @@ class PersonOut(BaseModel):
     color: str | None
 
 
+class PictureLimits(BaseModel):
+    """The picture surveys' limits from limits.py: the page checks with these, never its own copy."""
+
+    max_question: int
+    max_label: int
+    max_category: int
+    max_pairs: int
+    max_upload_bytes: int
+
+
 class ConfigOut(BaseModel):
     hub_public_url: str
     logout_url: str
     default_language: Language
+    picture_limits: PictureLimits
 
 
 # Surveys
@@ -205,3 +216,42 @@ class RoundResult(BaseModel):
 
 class ResultsOut(BaseModel):
     rounds: list[RoundResult]
+
+
+# Pictures
+
+
+class PictureOut(BaseModel):
+    id: str
+    label: str
+    # "": no category
+    category: str
+    width: int
+    height: int
+    # How many of the owner's surveys use it (in any round): one in use can't be deleted
+    uses: int
+
+
+class PictureEditIn(BaseModel):
+    # None: unchanged
+    label: str | None = None
+    # None: unchanged; "": no category
+    category: str | None = None
+
+
+class CategoryOut(BaseModel):
+    name: str
+    count: int
+
+
+class CategoriesOut(BaseModel):
+    # Alphabetical, regardless of case
+    categories: list[CategoryOut]
+    # Pictures without a category
+    uncategorised: int
+
+
+class PictureUsageOut(BaseModel):
+    count: int
+    # Stored pictures and thumbnails together
+    bytes: int
