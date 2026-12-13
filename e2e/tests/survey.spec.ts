@@ -25,7 +25,7 @@ for (const theme of ['aurora', 'light']) test(`a survey through two rounds (${th
     await personButton(page, tim.name).click();
     await page.getByRole('button', { name: 'Start survey' }).click();
     await expect(page.getByRole('heading', { name: 'Weekend' })).toBeVisible();
-    await expect(page.getByText('0 of 2 submitted')).toBeVisible();
+    await expect(page.getByText('0 of 2 submitted').first()).toBeVisible();
     const id = new URL(page.url()).pathname.split('/')[2];
 
     // Lena answers
@@ -39,12 +39,12 @@ for (const theme of ['aurora', 'light']) test(`a survey through two rounds (${th
 
     // The author sees one of two, and rewords Zoo
     await page.reload();
-    await expect(page.getByText('1 of 2 submitted')).toBeVisible();
+    await expect(page.getByText('1 of 2 submitted').first()).toBeVisible();
     await page.getByRole('link', { name: 'Edit' }).click();
     await page.getByRole('textbox', { name: 'Item 1' }).fill('Animal park');
     await expect(page.getByText('1 has already answered')).toBeVisible();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByText('1 of 2 submitted')).toBeVisible();
+    await expect(page.getByText('1 of 2 submitted').first()).toBeVisible();
     await expect(page.getByText('answered the old wording')).toBeVisible();
 
     // Lena is asked to check, and submits again
@@ -69,7 +69,7 @@ for (const theme of ['aurora', 'light']) test(`a survey through two rounds (${th
     await answerAll(request, lena, id);
     await answerAll(request, tim, id, 'no');
     await page.reload();
-    await expect(page.getByText('2 of 2 submitted')).toBeVisible();
+    await expect(page.getByText('2 of 2 submitted').first()).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Send again' })).toBeVisible();
 
