@@ -78,7 +78,7 @@ def test_submit_needs_every_item(db, people):
     for bad in ({zoo: YES}, {**answers_for(s), 99999: YES}):
         with pytest.raises(Conflict) as e:
             surveys.submit(db, s, people["Lena"], bad)
-        assert e.value.code == "answers_incomplete"
+        assert e.value.code == "answers_incomplete" and e.value.status == 409
 
 
 def test_submit_replaces_earlier_answers(db, people, now):
@@ -118,14 +118,14 @@ def test_closed_round_refuses_everything(db, people):
     ):
         with pytest.raises(Conflict) as e:
             call()
-        assert e.value.code == "round_closed"
+        assert e.value.code == "round_closed" and e.value.status == 409
 
 
 def test_send_again_needs_a_closed_round(db, people):
     s = make(db, people)
     with pytest.raises(Conflict) as e:
         surveys.send_again(db, s, "T", [ItemText(None, "A")], [people["Lena"].id])
-    assert e.value.code == "round_open"
+    assert e.value.code == "round_open" and e.value.status == 409
 
 
 def test_send_again_carries_items(db, people):
@@ -161,7 +161,7 @@ def test_send_again_unknown_item_id(db, people):
     surveys.close_round(db, s)
     with pytest.raises(Refused) as e:
         surveys.send_again(db, s, "T", [ItemText(item_id(other, "Park"), "Park")], [people["Lena"].id])
-    assert e.value.code == "unknown_item"
+    assert e.value.code == "unknown_item" and e.value.status == 400
 
 
 def test_default_participants_skip_inactive(db, people):
@@ -175,9 +175,9 @@ def test_edit_open_round_cannot_change_which_items(db, people):
     s = make(db, people)
     zoo, kino = item_id(s, "Zoo"), item_id(s, "Kino")
     for items in ([ItemText(zoo, "Zoo")], [ItemText(zoo, "Zoo"), ItemText(None, "Neu")], [ItemText(zoo, "Zoo"), ItemText(999, "X")]):
-        with pytest.raises(Refused) as e:
+        with pytest.raises(Conflict) as e:
             surveys.edit_open_round(db, s, items=items)
-        assert e.value.code == "items_fixed_while_open"
+        assert e.value.code == "items_fixed_while_open" and e.value.status == 409
     surveys.edit_open_round(db, s, items=[ItemText(kino, "Kino"), ItemText(zoo, "Zoo")])
     assert [ri.text for ri in surveys.current_round(s).items] == ["Zoo", "Kino"]
 
@@ -187,7 +187,7 @@ def test_remove_participant_who_submitted(db, people):
     surveys.submit(db, s, people["Lena"], answers_for(s))
     with pytest.raises(Conflict) as e:
         surveys.edit_open_round(db, s, remove_ids=[people["Lena"].id])
-    assert e.value.code == "participant_has_submitted"
+    assert e.value.code == "participant_has_submitted" and e.value.status == 409
     r = surveys.edit_open_round(db, s, remove_ids=[people["Tim"].id])
     assert [p.user_id for p in r.participants] == [people["Lena"].id]
 
