@@ -123,6 +123,8 @@ class RoundParticipant(Base):
     round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
 
+    user = relationship("User")
+
 
 class Submission(Base):
     __tablename__ = "submissions"
