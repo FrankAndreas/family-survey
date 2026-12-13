@@ -585,6 +585,48 @@
         }
       }
     },
+    "/api/pictures/from-link": {
+      "post": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "From Link",
+        "description": "A picture from a link (public addresses only, see linkfetch.py) into one's collection, without a label.",
+        "operationId": "from_link_api_pictures_from_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureFromLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pictures/categories": {
       "get": {
         "tags": [
@@ -1242,6 +1284,20 @@
         },
         "type": "object",
         "title": "PictureEditIn"
+      },
+      "PictureFromLinkIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "PictureFromLinkIn"
       },
       "PictureLimits": {
         "properties": {

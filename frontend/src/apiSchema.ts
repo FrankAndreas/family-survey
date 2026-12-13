@@ -247,6 +247,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pictures/from-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From Link
+         * @description A picture from a link (public addresses only, see linkfetch.py) into one's collection, without a label.
+         */
+        post: operations["from_link_api_pictures_from_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pictures/categories": {
         parameters: {
             query?: never;
@@ -486,6 +506,11 @@ export interface components {
             label?: string | null;
             /** Category */
             category?: string | null;
+        };
+        /** PictureFromLinkIn */
+        PictureFromLinkIn: {
+            /** Url */
+            url: string;
         };
         /**
          * PictureLimits
@@ -1088,6 +1113,39 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_upload_api_pictures_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    from_link_api_pictures_from_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureFromLinkIn"];
             };
         };
         responses: {

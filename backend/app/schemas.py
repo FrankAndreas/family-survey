@@ -239,6 +239,10 @@ class PictureEditIn(BaseModel):
     category: str | None = None
 
 
+class PictureFromLinkIn(BaseModel):
+    url: str = Field(max_length=2048)
+
+
 class CategoryOut(BaseModel):
     name: str
     count: int

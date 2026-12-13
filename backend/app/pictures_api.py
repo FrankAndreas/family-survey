@@ -1,6 +1,7 @@
 """The picture routes: one's own collection, and the bytes for whoever may see a picture. They only translate: the
 rules are in pictures.py."""
 
+from collections.abc import Callable
 from pathlib import PureWindowsPath
 from typing import Literal
 
@@ -9,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import auth, pictures, schemas
+from . import auth, linkfetch, pictures, schemas
 from .database import get_db
 from .errors import Conflict
 from .limits import MAX_LABEL, MAX_UPLOAD_BYTES
@@ -62,6 +63,24 @@ async def upload(
     given = sent if isinstance(sent, str) else _label_from(file.filename)
     # Decoding and encoding the picture takes a while: not on the event loop
     return await run_in_threadpool(_store, db, viewer, data, given)
+
+
+def get_fetcher() -> Callable[[str], bytes]:
+    """What fetches a link's bytes; the tests put a fake one in its place."""
+    return linkfetch.fetch
+
+
+@router.post("/pictures/from-link", response_model=schemas.PictureOut, status_code=201)
+async def from_link(
+    body: schemas.PictureFromLinkIn,
+    fetch: Callable[[str], bytes] = Depends(get_fetcher),
+    viewer: auth.Viewer = Depends(auth.get_viewer),
+    db: Session = Depends(get_db),
+):
+    """A picture from a link (public addresses only, see linkfetch.py) into one's collection, without a label."""
+    # Fetching waits on the network, processing takes a while: neither on the event loop
+    data = await run_in_threadpool(fetch, body.url.strip())
+    return await run_in_threadpool(_store, db, viewer, data, "")
 
 
 @router.get("/pictures", response_model=list[schemas.PictureOut])
