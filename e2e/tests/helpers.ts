@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 
 // The Python with the backend's packages; a path is made absolute (Python warns about relative ones with "..")
 const configured = process.env.E2E_PYTHON ?? 'python3';
@@ -107,3 +107,40 @@ export async function call<T = any>(
     expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBeTruthy();
     return response.status() === 204 ? (undefined as T) : response.json();
 }
+
+// A page of its own (own cookies) for a second person; the config's baseURL and language, which a bare newContext lacks
+export async function otherPage(browser: Browser): Promise<Page> {
+    return (await browser.newContext({ baseURL: FRONTEND, locale: 'en-US' })).newPage();
+}
+
+// The person's id in the surveys (not the hub's)
+export async function surveyId(request: APIRequestContext, as: Person, name: string): Promise<number> {
+    const people = await call<{ id: number; name: string }[]>(request, as, 'GET', '/users');
+    return people.find(p => p.name === name)!.id;
+}
+
+// A survey started through the API, with the given people (who have all logged in at least once); returns its id
+export async function startSurvey(
+    request: APIRequestContext, author: Person, title: string, items: string[], who: Person[],
+): Promise<string> {
+    const ids = [] as number[];
+    for (const p of who) ids.push(await surveyId(request, author, p.name));
+    return (await call<{ id: string }>(request, author, 'POST', '/surveys', { title, items, participants: ids })).id;
+}
+
+// Everything answered "yes" and submitted, through the API
+export async function answerAll(request: APIRequestContext, person: Person, id: string, value = 'yes'): Promise<void> {
+    const view = await call<{ round: { items: { item_id: number }[] } }>(request, person, 'GET', `/surveys/${id}`);
+    await call(request, person, 'PUT', `/surveys/${id}/answers`, { answers: view.round.items.map(i => ({ item_id: i.item_id, value })) });
+}
+
+// The person's theme in the answer the page sees (the hub holds the real one; only what the page gets is changed)
+export async function withTheme(page: Page, theme: string): Promise<void> {
+    await page.route('**/api/me', async route => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme } });
+    });
+}
+
+export const personButton = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^(✓ )?${name}$`) });

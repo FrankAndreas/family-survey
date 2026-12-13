@@ -4,15 +4,19 @@ The family's surveys ("Umfragen"), a sibling of the other family apps (same stac
 family a question with yes / maybe / no answers: where do we go on holiday, which day suits for the barbecue? German by
 default, English per person.
 
-Status: skeleton (copied from family-inventory: hub login, themes, person colours, CI, Docker, deployment scripts); the
-surveys themselves come next.
-
 ## Features
 
 - **One login for the family** through the family hub (FrankAndreas/family-hub), with parent and child roles, the
-  person's language, theme and colour.
-- Surveys with yes / maybe / no answers, see the design in
-  [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-family-survey-design.md).
+  person's language, theme and colour. No PINs of its own.
+- **Ask a question**: a title, a few items and the people who answer. Everyone answers every item with yes, maybe or
+  no, and can change their answers until the author closes the round.
+- **Rounds**: close a round, then send the survey again (items can be added, dropped or reworded, other people can
+  join). Rewording an item while a round is open asks those who already answered to check it again.
+- **Results** for the author: who has answered, and a comparison table (items as rows, rounds as columns, counts of
+  yes · maybe · no, names on tap). Others see only their own answers; a survey is invisible to people it wasn't asked of.
+- Phone first: big buttons, no sideways scrolling, three themes, German and English per person.
+
+The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-family-survey-design.md).
 
 ## Running it
 
@@ -38,8 +42,12 @@ git config core.hooksPath .githooks         # pre-commit: frontend type-check an
 ```bash
 venv/bin/pytest                                      # backend
 cd frontend && npm test && npm run lint && npm run build
-cd e2e && E2E_PYTHON=../venv/bin/python npm test     # browser tests, see e2e/README.md
+cd e2e && E2E_PYTHON=../venv/bin/python HUB_PYTHON=<hub venv>/bin/python npm test   # browser tests, see e2e/README.md
 ```
+
+The browser tests start a real family hub (a `family-hub` checkout next to this repo), the backend and the frontend on
+ports of their own and go through a survey in two rounds (in two themes), who may see what, the phone layout and
+accessibility (axe).
 
 Visible texts live in `frontend/src/locales/{de,en}.ts`; `npm run lint` fails on text written directly in components.
 

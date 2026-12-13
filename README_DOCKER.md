@@ -6,8 +6,8 @@ The app runs as two containers from images on GitHub Container Registry (GHCR):
 - **frontend** (`ghcr.io/frankandreas/family-survey-frontend`): nginx serving the app on port 8080 inside the
   container, forwarding `/api` to the backend
 
-Same setup as the other family apps, so all of them run side by side on one NAS (surveys **8092**). Check that 8092 is free on your NAS first
-(`sudo docker ps --format '{{.Ports}}'`), or pick another `PORT`.
+Same setup as the other family apps, so all of them run side by side on one NAS (surveys **8092**). Check that 8092 is
+free on your NAS first (`sudo docker ps --format '{{.Ports}}'`), or pick another `PORT`.
 
 ## Prerequisites
 
@@ -45,30 +45,39 @@ Same setup as the other family apps, so all of them run side by side on one NAS 
 
 ### Logging in: the family hub
 
-The surveys have no PINs of its own: the family logs in at the family hub (FrankAndreas/family-hub), which runs on
+The surveys have no PINs of their own: the family logs in at the family hub (FrankAndreas/family-hub), which runs on
 the same NAS.
 
-1. In the hub's **Einstellungen → Apps**, add a tile for the surveys with the **app key `survey`** (the backend's
-   `HUB_APP_KEY`; it must be exactly the same), its address (`https://umfragen.local.<domain>`) and tick everyone who
-   may use it. Names, roles (parent, child) and languages all come from the hub.
+1. In the hub's **Einstellungen → Apps**, add a tile for the surveys: name **Umfragen** (English: Surveys), icon
+   **🗳️**, the **app key `survey`** (the backend's `HUB_APP_KEY`; it must be exactly the same), its address
+   (`https://umfragen.local.<domain>`), and tick everyone who may use it (parents and children alike: anyone can ask
+   a question). Whoever is not ticked sees "No access". Names, roles (parent, child) and languages all come from
+   the hub.
 2. **`HUB_URL`** is how the *backend* reaches the hub, from container to container over the LAN
    (`http://<NAS_IP>:8086`); **`HUB_PUBLIC_URL`** is where the *browser* is sent to log in and out
    (`https://home.local.<domain>`). They are different on purpose: the first never leaves the NAS, the second must
    work in a browser.
-3. Parents can do everything; children can answer surveys. "Log out"
-   here logs out in the hub (and so in every family app).
+3. Everyone who may use the surveys can start surveys and answer those they were asked. Nobody sees a survey they
+   weren't asked to answer or didn't start. "Log out" here logs out in the hub (and so in every family app).
 
 Without `HUB_URL` the backend refuses every login.
 
 ### Where the data is
 
-`data/` holds everything worth keeping: the database `survey.db`. **Back up the whole folder** (e.g. with Hyper Backup);
-the update script also keeps a database backup in `db-backups/`.
+`./data` holds everything worth keeping: the database `survey.db` (surveys, rounds and answers). **Back up the whole
+folder** (e.g. with Hyper Backup); the update script also keeps a database backup in `db-backups/` before each update.
 
 ### HTTPS at home (recommended)
 
-The DNS record and the `*.local.<domain>` wildcard certificate from family-budget-dashboard (its README_DOCKER.md,
-"HTTPS at home") cover this app too. Only the reverse proxy entry is new:
+Browsers log in at the hub and the login cookie only reaches addresses under `local.<domain>`, so the surveys need
+their own name there, with HTTPS. If the hub already runs at `https://home.local.<domain>`, the steps below are all
+that is left; otherwise do these once for the whole family:
+
+- **DNS:** in your DNS provider (or the router), point `*.local.<domain>` (a wildcard) to the NAS's address `<NAS_IP>`.
+- **Certificate:** issue a wildcard certificate for `*.local.<domain>` (**Control Panel → Security → Certificate → Add**,
+  Let's Encrypt with the DNS challenge, or import one) and keep it as the one for all the family apps.
+
+Then the reverse proxy entry, the only part that is new for this app:
 
 1. **Control Panel → Login Portal → Advanced → Reverse Proxy → Create**: source HTTPS, `umfragen.local.<domain>`,
    port 443, **Enable HSTS**; destination HTTP, `localhost`, port 8092.
@@ -77,8 +86,8 @@ The DNS record and the `*.local.<domain>` wildcard certificate from family-budge
 
 ### From outside: Cloudflare Tunnel and Access (optional)
 
-Away from home the family logs in with Cloudflare Access (an e-mail code); the survey passes that login on to the
-family hub, which knows each person by their **confirmed** e-mail address there. 
+Away from home the family logs in with Cloudflare Access (an e-mail code); the surveys pass that login on to the
+family hub, which knows each person by their **confirmed** e-mail address there.
 
 1. **Tunnel route.** **Zero Trust → Networks → Connectors → Cloudflare Tunnels** → the NAS's tunnel → **Published
    application routes → Add**: subdomain `umfragen`, your domain, path empty, service `HTTP`, URL `<NAS_IP>:8092`.
@@ -86,7 +95,7 @@ family hub, which knows each person by their **confirmed** e-mail address there.
    `umfragen`, your domain, path empty, with the family's policy (the one the other apps use, allowing the family's
    e-mail addresses). Note its **Application Audience (AUD) Tag**.
 3. **The hub:** add that AUD tag to `CF_AUDIENCE` in the hub's `.env` (comma-separated, next to the others) and restart
-   the hub; give the survey's tile the outside address `https://umfragen.<domain>`, so it shows outside.
+   the hub; give the surveys' tile the outside address `https://umfragen.<domain>`, so it shows outside.
 4. Everyone who uses it from outside needs a **confirmed** e-mail address in the hub (the one Cloudflare's code is
    sent to). Unknown addresses see "No access".
 

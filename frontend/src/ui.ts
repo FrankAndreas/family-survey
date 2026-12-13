@@ -8,7 +8,8 @@ export const BUTTON_SECONDARY =
     'rounded-lg border border-line px-4 py-2 text-ink hover:bg-hover disabled:opacity-50';
 export const BUTTON_DANGER =
     'rounded-lg border border-danger/40 px-4 py-2 text-danger hover:bg-danger/30 disabled:opacity-50';
-export const CARD = 'glass-card p-5';
+export const CARD_BOX = 'glass-card';
+export const CARD = `${CARD_BOX} p-5`;
 // Every page that is no grid has this one width
 export const PAGE = 'mx-auto max-w-4xl';
 export const ERROR = 'rounded-lg border border-danger/30 bg-danger/15 p-3 text-sm text-danger';
