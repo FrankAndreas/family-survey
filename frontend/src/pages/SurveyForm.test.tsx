@@ -27,6 +27,7 @@ vi.mock('../pictures', async (original) => ({
     ...(await original<typeof import('../pictures')>()),
     loadPictureLimits: vi.fn(),
     uploadPicture: vi.fn(),
+    patchPicture: vi.fn(),
 }));
 vi.mock('../surveySchema', async (original) => ({
     ...(await original<typeof import('../surveySchema')>()),
@@ -346,6 +347,48 @@ describe('picture surveys: edit and send again', () => {
             }),
         );
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+
+    it('edit: a pair whose label changed says that the two who answered will be asked again; the other pair says nothing', async () => {
+        getSurvey.mockResolvedValue(pictureOpen);
+        const user = userEvent.setup();
+        show('/s/s1/edit');
+        const [firstLabel] = await screen.findAllByLabelText('Beschriftung A');
+        expect(screen.queryByText(/schon geantwortet/)).not.toBeInTheDocument();
+        await user.type(firstLabel, '!');
+        const [firstPair, secondPair] = screen.getAllByRole('listitem').filter((li) => li.querySelector('h3'));
+        expect(within(firstPair).getByText(i18n.t('form.answered', { count: 2 }))).toBeInTheDocument();
+        expect(within(secondPair).queryByText(/schon geantwortet/)).not.toBeInTheDocument();
+        // Back to the old label: nobody is asked again
+        await user.type(firstLabel, '{Backspace}');
+        expect(screen.queryByText(/schon geantwortet/)).not.toBeInTheDocument();
+    });
+
+    it('send again: a carried pair keeps its labels, a changed label is sent, and it has no category field', async () => {
+        getSurvey.mockResolvedValue(pictureClosed);
+        sendAgain.mockResolvedValue(pictureClosed);
+        const user = userEvent.setup();
+        show('/s/s1/again');
+        const labelsA = await screen.findAllByLabelText('Beschriftung A');
+        expect(labelsA.map((e) => (e as HTMLInputElement).value)).toEqual(['Strand', '']);
+        expect(screen.getAllByLabelText('Beschriftung B').map((e) => (e as HTMLInputElement).value)).toEqual(['Berge', '']);
+        expect(screen.queryByRole('combobox', { name: /Kategorie/ })).not.toBeInTheDocument();
+        await user.clear(labelsA[0]);
+        await user.type(labelsA[0], 'Meer');
+        await user.click(screen.getByRole('button', { name: 'Neue Runde starten' }));
+        await waitFor(() =>
+            expect(sendAgain).toHaveBeenCalledWith('s1', {
+                title: pictureClosed.title,
+                question: QUESTION,
+                items: [],
+                pairs: [
+                    { item_id: 20, picture_a: 'p-strand', picture_b: 'p-berge', label_a: 'Meer', label_b: 'Berge' },
+                    { item_id: 21, picture_a: 'p-katze', picture_b: 'p-hund', label_a: '', label_b: '' },
+                ],
+                participants: [2, 3, 4],
+            }),
+        );
+        expect(vi.mocked(pictures.patchPicture)).not.toHaveBeenCalled();
     });
 
     it('edit: one label of two pairs changed sends only that pair', async () => {

@@ -38,9 +38,20 @@ export default function PictureEditDialog({ picture, limits, onChanged, onClose 
         }
     }
 
+    const categoryTooLong = [...category.trim()].length > limits.max_category;
+
     function save(e: FormEvent) {
         e.preventDefault();
-        void run(() => patchPicture(picture.id, { label, category }));
+        if (categoryTooLong) return;
+        // Only what changed: sending the category unchanged would turn a second spelling ("ferien") into the first one
+        const body: { label?: string; category?: string } = {};
+        if (label !== picture.label) body.label = label;
+        if (category.trim() !== picture.category) body.category = category;
+        if (body.label === undefined && body.category === undefined) {
+            onClose();
+            return;
+        }
+        void run(() => patchPicture(picture.id, body));
     }
 
     return (
@@ -62,6 +73,11 @@ export default function PictureEditDialog({ picture, limits, onChanged, onClose 
                 data-autofocus
             />
             <CategoryInput label={t('pictures.editCategory')} value={category} onChange={setCategory} />
+            {categoryTooLong && (
+                <p role="alert" className={ERROR}>
+                    {t('errors.category_too_long', { max: limits.max_category })}
+                </p>
+            )}
             <p className="text-sm text-muted">{inUse ? t('pictures.inSurveys', { count: picture.uses }) : t('pictures.unused')}</p>
             {error && (
                 <p role="alert" className={ERROR}>
@@ -82,7 +98,7 @@ export default function PictureEditDialog({ picture, limits, onChanged, onClose 
                 </div>
             ) : (
                 <div className="flex flex-wrap gap-2">
-                    <button type="submit" className={BUTTON} disabled={busy}>
+                    <button type="submit" className={BUTTON} disabled={busy || categoryTooLong}>
                         {t('pictures.save')}
                     </button>
                     <button type="button" className={BUTTON_SECONDARY} onClick={onClose}>

@@ -183,16 +183,28 @@ describe('results page', () => {
             expect(within(row).getByTitle('nicht in dieser Runde')).toBeInTheDocument();
         });
 
-        it('tapping a cell lists the names per picture', async () => {
+        it('tapping a cell lists the names per picture, under the labels of that round', async () => {
             const user = userEvent.setup();
             showPictures();
             await screen.findByRole('table');
+            // Round 1, where the pair was still called Strand / Berge (Meer since round 2)
             await user.click(within(rowOf(/Meer/)).getByRole('button', { name: /3 : 1/ }));
             const dialog = screen.getByRole('dialog');
-            expect(within(dialog).getByRole('heading', { name: 'Meer' })).toBeInTheDocument();
+            expect(within(dialog).getByRole('heading', { name: 'Strand / Berge, Runde 1' })).toBeInTheDocument();
+            expect(within(dialog).getByRole('heading', { name: 'Strand' })).toBeInTheDocument();
+            expect(within(dialog).queryByRole('heading', { name: 'Meer' })).not.toBeInTheDocument();
             expect(within(dialog).getByText('Tim')).toBeInTheDocument();
             expect(within(dialog).getByRole('heading', { name: 'Berge' })).toBeInTheDocument();
             expect(within(dialog).getByText('Admin')).toBeInTheDocument();
+        });
+
+        it('a pair without labels is named by its place in that round, not by its row', async () => {
+            const user = userEvent.setup();
+            showPictures();
+            await screen.findByRole('table');
+            // The third row, but the second pair of round 1
+            await user.click(within(rowOf(/Bild A/)).getByRole('button', { name: /1 : 1/ }));
+            expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Paar 2, Runde 1' })).toBeInTheDocument();
         });
 
         it('deleting offers the pictures only this survey uses, unticked; ticking deletes them too', async () => {
@@ -215,6 +227,16 @@ describe('results page', () => {
             await user.click(await screen.findByRole('button', { name: 'Löschen' }));
             expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
         });
+    });
+
+    it('no box when the number of pictures used only here is not known', async () => {
+        getSurvey.mockResolvedValue({ ...pictureClosed, only_here_pictures: null });
+        getResults.mockResolvedValue(pictureResults);
+        const user = userEvent.setup();
+        show();
+        await user.click(await screen.findByRole('button', { name: 'Löschen' }));
+        expect(screen.getByRole('button', { name: 'Endgültig löschen' })).toBeInTheDocument();
+        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     });
 
     it('404 says the survey is gone', async () => {

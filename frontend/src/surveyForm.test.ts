@@ -227,6 +227,12 @@ describe('validate pictures', () => {
     it('the title and the people are still needed', () => {
         expect(check(pictures({ title: '', participants: [] }))).toEqual(['title_empty', 'participants_missing']);
     });
+
+    it('before the picture limits are loaded: what needs no limit is checked, lengths are left to the backend', () => {
+        const long = { ...pairOf('p1', 'p2'), a: slot('p1', 'x'.repeat(PICTURE_LIMITS.max_label + 1)) };
+        expect(validate(pictures({ pairs: [long] }), LIMITS)).toEqual([]);
+        expect(validate(pictures({ question: '', pairs: [pairOf('p1', null)] }), LIMITS)).toEqual(['question_empty', 'pair_incomplete']);
+    });
 });
 
 describe('toBody pictures', () => {

@@ -38,6 +38,8 @@ const asValue = (p: PictureOut): SlotValue => ({ pictureId: p.id, label: p.label
 export default function PictureSlot({ value, onChange, limits, side, pairNumber, carried = false, locked = false }: Props) {
     const { t } = useTranslation();
     const [busy, setBusy] = useState(false);
+    // Also between a click and the next render: one upload at a time, whichever way it was started
+    const running = useRef(false);
     const [error, setError] = useState<string | null>(null);
     const [link, setLink] = useState('');
     const [picking, setPicking] = useState(false);
@@ -61,6 +63,8 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
     }
 
     async function run(request: () => Promise<PictureOut>) {
+        if (running.current) return;
+        running.current = true;
         setBusy(true);
         setError(null);
         try {
@@ -68,6 +72,7 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
         } catch (e) {
             setError(pictureError(e, limits));
         } finally {
+            running.current = false;
             setBusy(false);
         }
     }
@@ -78,14 +83,17 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
         return true;
     }
 
-    function chosen(file: File | undefined) {
-        if (busy) return;
+    function chosen(input: HTMLInputElement) {
+        const file = input.files?.[0];
+        // Emptied, so choosing the same file again (after fixing it) is a change too
+        input.value = '';
         if (file && !tooBig(file)) void run(() => uploadPicture(file));
     }
 
     function pasted(event: ClipboardEvent) {
-        // A locked slot keeps its picture (open round), and one upload at a time
-        if (locked || busy) return;
+        // Only into an empty slot: a filled one is emptied with "Bild ändern" first, so a stray paste never swaps
+        // the picture (and a locked one keeps its picture anyway)
+        if (locked || value !== null || running.current) return;
         const item = [...event.clipboardData.items].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
         const file = item?.getAsFile();
         if (!file) return;
@@ -94,7 +102,7 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
     }
 
     const fetchLink = () => {
-        if (link.trim()) void run(() => pictureFromLink(link.trim()));
+        if (link.trim() && !running.current) void run(() => pictureFromLink(link.trim()));
     };
     const linkKey = (event: KeyboardEvent) => {
         // Enter here takes the link, not the whole form
@@ -104,12 +112,15 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
     };
 
     async function save(body: { label?: string; category?: string }, apply: (p: PictureOut) => SlotValue) {
+        const pictureId = value!.pictureId;
         try {
-            const updated = await patchPicture(value!.pictureId, body);
+            const updated = await patchPicture(pictureId, body);
+            // Meanwhile the slot may hold another picture: the answer is about the old one, so it changes nothing here
+            if (latest.current?.pictureId !== pictureId) return;
             saved.current = { label: updated.label, category: updated.category };
-            if (latest.current) latestChange.current(apply(updated));
+            latestChange.current(apply(updated));
         } catch (e) {
-            setError(errorMessage(e));
+            if (latest.current?.pictureId === pictureId) setError(errorMessage(e));
         }
     }
 
@@ -168,7 +179,7 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
                     <div className="flex flex-wrap gap-2">
                         <label className={`${BUTTON_SECONDARY} cursor-pointer focus-within:ring-2 focus-within:ring-accent`}>
                             {t('pictures.chooseFile')}
-                            <input type="file" accept="image/*" className="sr-only" onChange={(e) => chosen(e.target.files?.[0])} disabled={busy} />
+                            <input type="file" accept="image/*" className="sr-only" onChange={(e) => chosen(e.target)} disabled={busy} />
                         </label>
                         <button type="button" className={BUTTON_SECONDARY} disabled={busy} onClick={() => setPicking(true)}>
                             {t('pictures.fromCollection')}

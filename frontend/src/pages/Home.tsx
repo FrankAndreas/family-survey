@@ -18,9 +18,14 @@ export function HomeLists({ home }: { home: HomeOut }) {
             <div className={`${CARD} text-center`}>
                 <p className="text-lg font-semibold">{t('home.emptyTitle')}</p>
                 <p className="mb-4 text-muted">{t('home.empty')}</p>
-                <Link to="/new" className={BUTTON}>
-                    {t('home.newSurvey')}
-                </Link>
+                <div className="flex flex-wrap justify-center gap-2">
+                    <Link to="/new" className={BUTTON}>
+                        {t('home.newSurvey')}
+                    </Link>
+                    <Link to="/pictures" className={BUTTON_SECONDARY}>
+                        {t('pictures.mine')}
+                    </Link>
+                </div>
             </div>
         );
     }

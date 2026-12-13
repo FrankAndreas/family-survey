@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as pictures from '../pictures';
-import { ESSEN, PASTA, PICTURE_LIMITS, berge, pizza, used } from '../pictures.test-helper';
+import { ESSEN, PASTA, PICTURE_LIMITS, berge, pizza, strandUsed } from '../pictures.test-helper';
 import MyPictures from './MyPictures';
 
 vi.mock('../pictures', async (original) => ({
@@ -19,7 +19,6 @@ vi.mock('../pictures', async (original) => ({
 }));
 const listPictures = vi.mocked(pictures.listPictures);
 
-const strandUsed = used('p-strand', 'Strand', 2);
 let collection = [strandUsed, berge, pizza];
 
 beforeAll(() => i18n.changeLanguage('de'));
@@ -108,5 +107,38 @@ describe('MyPictures', () => {
         await user.click(screen.getByRole('button', { name: 'Bild löschen' }));
         await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
         expect(pictures.deletePicture).not.toHaveBeenCalled();
+    });
+    it('changing only the label sends only the label: a second spelling of a category stays as it is', async () => {
+        const user = userEvent.setup();
+        const spelled = { ...pizza, category: ESSEN.toLowerCase() };
+        collection = [spelled];
+        vi.mocked(pictures.patchPicture).mockImplementation(async (id, body) => ({ ...spelled, ...body, id }));
+        open();
+        await user.click(await screen.findByRole('button', { name: 'Pizza' }));
+        const label = within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Beschriftung' });
+        await user.clear(label);
+        await user.type(label, PASTA);
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        await waitFor(() => expect(pictures.patchPicture).toHaveBeenCalledWith('p-pizza', { label: PASTA }));
+    });
+
+    it('saving without a change closes the dialog without a request', async () => {
+        const user = userEvent.setup();
+        open();
+        await user.click(await screen.findByRole('button', { name: 'Pizza' }));
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(pictures.patchPicture).not.toHaveBeenCalled();
+    });
+
+    it('a category past the limit is named at once and cannot be saved', async () => {
+        const user = userEvent.setup();
+        open();
+        await user.click(await screen.findByRole('button', { name: 'Pizza' }));
+        const dialog = screen.getByRole('dialog');
+        await user.type(within(dialog).getByRole('combobox', { name: 'Kategorie' }), 'x'.repeat(PICTURE_LIMITS.max_category + 1));
+        expect(within(dialog).getByRole('alert')).toHaveTextContent(i18n.t('errors.category_too_long', { max: PICTURE_LIMITS.max_category }));
+        expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+        expect(pictures.patchPicture).not.toHaveBeenCalled();
     });
 });

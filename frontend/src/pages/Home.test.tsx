@@ -46,5 +46,6 @@ describe('start page', () => {
         expect(html).toContain('Noch keine Umfragen');
         expect(html).toContain('Neue Umfrage');
         expect(html).toContain('href="/new"');
+        expect(html).toContain('href="/pictures"');
     });
 });

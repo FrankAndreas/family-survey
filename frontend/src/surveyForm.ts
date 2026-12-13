@@ -78,7 +78,7 @@ export function validate(state: FormState, limits: Limits, picture?: PictureLimi
     if (!title) found.add('title_empty');
     else if (size(title) > limits.maxTitle) found.add('title_too_long');
     if (state.participants.length === 0) found.add('participants_missing');
-    if (state.kind === 'pictures') return [...checkPictures(state, picture!, found)];
+    if (state.kind === 'pictures') return [...checkPictures(state, picture, found)];
     const texts = state.items.map((item) => item.text.trim());
     if (texts.length < limits.minItems) found.add('items_missing');
     if (texts.length > limits.maxItems) found.add('too_many_items');
@@ -88,12 +88,13 @@ export function validate(state: FormState, limits: Limits, picture?: PictureLimi
     return [...found];
 }
 
-function checkPictures(state: FormState, limits: PictureLimits, found: Set<FormError>): Set<FormError> {
+// limits undefined: not loaded yet; what needs no limit is still checked, and the backend checks the rest on save
+function checkPictures(state: FormState, limits: PictureLimits | undefined, found: Set<FormError>): Set<FormError> {
     const question = state.question.trim();
     if (!question) found.add('question_empty');
-    else if (size(question) > limits.max_question) found.add('question_too_long');
+    else if (limits && size(question) > limits.max_question) found.add('question_too_long');
     if (state.pairs.length === 0) found.add('pairs_missing');
-    if (state.pairs.length > limits.max_pairs) found.add('too_many_pairs');
+    if (limits && state.pairs.length > limits.max_pairs) found.add('too_many_pairs');
     // A pair is the same whichever picture is A: "p1|p2" for both orders
     const seen = new Set<string>();
     for (const { a, b } of state.pairs) {
@@ -105,6 +106,7 @@ function checkPictures(state: FormState, limits: PictureLimits, found: Set<FormE
         const id = [a.pictureId, b.pictureId].sort().join('|');
         if (seen.has(id)) found.add('pairs_duplicate');
         seen.add(id);
+        if (!limits) continue;
         for (const slot of [a, b]) {
             if (size(slot.label.trim()) > limits.max_label) found.add('label_too_long');
             if (size(slot.category.trim()) > limits.max_category) found.add('category_too_long');

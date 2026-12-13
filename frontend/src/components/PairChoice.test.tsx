@@ -61,6 +61,29 @@ describe('PairChoice', () => {
         expect(screen.getByRole('radio', { name: 'Strand' })).toHaveAttribute('aria-checked', 'true');
     });
 
+    it('at the ends the arrow keys keep the choice and the focus; with no choice yet they choose', async () => {
+        const user = userEvent.setup();
+        const { unmount } = render(<Harness start="b" />);
+        screen.getByRole('radio', { name: 'Berge' }).focus();
+        await user.keyboard('{ArrowRight}{ArrowDown}');
+        expect(screen.getByRole('radio', { name: 'Berge' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('radio', { name: 'Berge' })).toHaveFocus();
+        unmount();
+        render(<Harness />);
+        screen.getByRole('radio', { name: 'Strand' }).focus();
+        await user.keyboard('{ArrowLeft}');
+        expect(screen.getByRole('radio', { name: 'Strand' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('radio', { name: 'Strand' })).toHaveFocus();
+    });
+
+    it('the magnifiers are not part of the radio group: the group holds only the two pictures', () => {
+        render(<Harness />);
+        const group = screen.getByRole('radiogroup');
+        expect(within(group).queryAllByRole('button')).toHaveLength(0);
+        expect(within(group).getAllByRole('radio')).toHaveLength(2);
+        expect(screen.getAllByRole('button', { name: /gross anzeigen$/ })).toHaveLength(2);
+    });
+
     it('the magnifier opens the picture large, Escape closes it', async () => {
         const user = userEvent.setup();
         render(<Harness />);

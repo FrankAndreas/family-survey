@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as pictures from '../pictures';
 import { berge, pizza, strand } from '../pictures.test-helper';
+import { failure } from '../pages/Answer.test-helper';
 import PicturePicker from './PicturePicker';
 
 vi.mock('../pictures', async (original) => ({
@@ -77,5 +78,14 @@ describe('PicturePicker', () => {
         await screen.findByRole('button', { name: 'Pizza' });
         await user.click(screen.getByRole('button', { name: 'Schliessen' }));
         expect(onClose).toHaveBeenCalled();
+    });
+    it('an error from a failed load goes away once a load works again', async () => {
+        const user = userEvent.setup();
+        listPictures.mockRejectedValueOnce(failure(500, 'internal'));
+        open();
+        expect(await screen.findByRole('alert')).toBeInTheDocument();
+        await user.type(screen.getByRole('searchbox'), 'str');
+        expect(await screen.findByRole('button', { name: 'Strand' })).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 });

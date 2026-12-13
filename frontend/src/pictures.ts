@@ -42,11 +42,6 @@ export function loadPictureLimits(): Promise<PictureLimits> {
     return loading;
 }
 
-// Tests start without remembered limits
-export function forgetPictureLimits(): void {
-    loading = null;
-}
-
 // Whole megabytes (one decimal below 10), for the size text
 export const megabytes = (bytes: number): number => Math.round((bytes / (1024 * 1024)) * 10) / 10;
 
@@ -60,9 +55,11 @@ export function pictureError(error: unknown, limits: PictureLimits): string {
     return errorMessage(error);
 }
 
-// "9.4 MB", or "512 KB" below 1 MB
+// "9.4 MB", or "512 KB" below 1 MB ("0 KB" for nothing, at least "1 KB" for a few bytes)
 export function sizeText(bytes: number): string {
+    const kb = Math.round(bytes / 1024);
+    // From 1023.5 KB on, the KB would round to 1024: that is 1 MB
+    if (kb < 1024) return i18n.t('pictures.sizeKb', { size: bytes > 0 ? Math.max(1, kb) : 0 });
     const mb = bytes / (1024 * 1024);
-    if (mb < 1) return i18n.t('pictures.sizeKb', { size: Math.max(1, Math.round(bytes / 1024)) });
     return i18n.t('pictures.sizeMb', { size: mb.toLocaleString(i18n.language, { maximumFractionDigits: 1 }) });
 }
