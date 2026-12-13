@@ -1,0 +1,189 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../i18n';
+import * as surveys from '../surveys';
+import Answer from './Answer';
+import { asAuthor, authorAndParticipant, failure, reworded, submitted, survey } from './Answer.test-helper';
+
+// Only the two calls the page makes are replaced: errorCode stays real
+vi.mock('../surveys', async (original) => ({
+    ...(await original<typeof import('../surveys')>()),
+    getSurvey: vi.fn(),
+    submitAnswers: vi.fn(),
+}));
+const getSurvey = vi.mocked(surveys.getSurvey);
+const submitAnswers = vi.mocked(surveys.submitAnswers);
+
+beforeAll(() => i18n.changeLanguage('de'));
+beforeEach(() => vi.resetAllMocks());
+
+function show() {
+    const router = createMemoryRouter(
+        [
+            { path: '/s/:id', element: <Answer /> },
+            { path: '/s/:id/results', element: null },
+            { path: '/', element: null },
+        ],
+        { initialEntries: ['/s/s1'] },
+    );
+    render(<RouterProvider router={router} />);
+    return router;
+}
+
+const submit = () => screen.getByRole('button', { name: 'Abschicken' });
+// The buttons of one item sit in a group named after it
+const choice = (item: string, answer: string) => {
+    const group = screen.getByRole('group', { name: item });
+    return Array.from(group.querySelectorAll('button')).find((b) => b.textContent?.includes(answer))!;
+};
+
+describe('answer page', () => {
+    it('Submit is disabled until every item has an answer', async () => {
+        getSurvey.mockResolvedValue(survey);
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('Wandern');
+        expect(submit()).toBeDisabled();
+        await user.click(choice('Wandern', 'Ja'));
+        expect(submit()).toBeDisabled();
+        await user.click(choice('See', 'Vielleicht'));
+        expect(submit()).toBeEnabled();
+        expect(choice('See', 'Vielleicht')).toHaveAttribute('aria-pressed', 'true');
+        expect(choice('See', 'Nein')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('after submit says it is sent and keeps the buttons usable', async () => {
+        getSurvey.mockResolvedValue(survey);
+        submitAnswers.mockResolvedValue(submitted);
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('Wandern');
+        await user.click(choice('Wandern', 'Ja'));
+        await user.click(choice('See', 'Nein'));
+        await user.click(submit());
+        expect(submitAnswers).toHaveBeenCalledWith('s1', { 10: 'yes', 11: 'no' });
+        expect(
+            await screen.findByText('Abgeschickt. Du kannst deine Antworten ändern, bis Admin die Umfrage schliesst.'),
+        ).toBeInTheDocument();
+        await user.click(choice('See', 'Ja'));
+        expect(choice('See', 'Ja')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('a changed item is highlighted with the old wording, and the earlier answer stays selected', async () => {
+        getSurvey.mockResolvedValue(reworded);
+        show();
+        expect(await screen.findByText('Geändert, vorher: «Strand»')).toBeInTheDocument();
+        expect(choice('See', 'Nein')).toHaveAttribute('aria-pressed', 'true');
+        expect(choice('Wandern', 'Ja')).toHaveAttribute('aria-pressed', 'true');
+        // Only the reworded item says so
+        expect(screen.getAllByText(/Geändert, vorher/)).toHaveLength(1);
+    });
+
+    it('Submit is disabled while sending', async () => {
+        getSurvey.mockResolvedValue(submitted);
+        submitAnswers.mockReturnValue(new Promise(() => undefined));
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('Wandern');
+        await user.click(submit());
+        expect(screen.getByRole('button', { name: 'Wird abgeschickt…' })).toBeDisabled();
+        expect(submitAnswers).toHaveBeenCalledTimes(1);
+    });
+
+    it('409 round_closed on submit says it is closed and keeps the choices', async () => {
+        getSurvey.mockResolvedValue(survey);
+        submitAnswers.mockRejectedValue(failure(409, 'round_closed'));
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('Wandern');
+        await user.click(choice('Wandern', 'Ja'));
+        await user.click(choice('See', 'Nein'));
+        await user.click(submit());
+        expect(await screen.findByRole('alert')).toHaveTextContent('Inzwischen geschlossen');
+        expect(choice('Wandern', 'Ja')).toHaveAttribute('aria-pressed', 'true');
+        expect(choice('See', 'Nein')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('409 round_closed on load shows that the survey is closed', async () => {
+        getSurvey.mockRejectedValue(failure(409, 'round_closed'));
+        show();
+        expect(await screen.findByText('Inzwischen geschlossen')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Abschicken' })).not.toBeInTheDocument();
+    });
+
+    it('404 on load says the survey is gone', async () => {
+        getSurvey.mockRejectedValue(failure(404, 'not_found'));
+        show();
+        expect(await screen.findByText('Diese Umfrage gibt es nicht mehr')).toBeInTheDocument();
+    });
+
+    it('404 on submit says the survey is gone', async () => {
+        getSurvey.mockResolvedValue(submitted);
+        submitAnswers.mockRejectedValue(failure(404, 'not_found'));
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('Wandern');
+        await user.click(submit());
+        expect(await screen.findByText('Diese Umfrage gibt es nicht mehr')).toBeInTheDocument();
+    });
+
+    it('any other error on submit is shown and the choices stay', async () => {
+        getSurvey.mockResolvedValue(submitted);
+        submitAnswers.mockRejectedValue(failure(409, 'answers_incomplete'));
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('Wandern');
+        await user.click(submit());
+        expect(await screen.findByRole('alert')).toBeInTheDocument();
+        expect(choice('Wandern', 'Ja')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('leaving with unsent changes asks first', async () => {
+        getSurvey.mockResolvedValue(submitted);
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const user = userEvent.setup();
+        const router = show();
+        await screen.findByText('Wandern');
+        await user.click(choice('Wandern', 'Nein'));
+        // beforeunload is only set while there are unsent changes
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(true);
+
+        void router.navigate('/');
+        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+        expect(router.state.location.pathname).toBe('/s/s1');
+        confirm.mockReturnValue(true);
+        void router.navigate('/');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    });
+
+    it('leaving without changes does not ask', async () => {
+        getSurvey.mockResolvedValue(submitted);
+        const confirm = vi.spyOn(window, 'confirm');
+        const router = show();
+        await screen.findByText('Wandern');
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(false);
+        await router.navigate('/');
+        expect(confirm).not.toHaveBeenCalled();
+        expect(router.state.location.pathname).toBe('/');
+    });
+
+    it('the author who is no participant is sent to the results', async () => {
+        getSurvey.mockResolvedValue(asAuthor);
+        const router = show();
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+
+    it('an author who is a participant answers, with a link to the results', async () => {
+        getSurvey.mockResolvedValue(authorAndParticipant);
+        show();
+        const link = await screen.findByRole('link', { name: 'Ergebnis ansehen' });
+        expect(link).toHaveAttribute('href', '/s/s1/results');
+    });
+});

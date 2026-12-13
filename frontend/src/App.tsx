@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import Layout from './components/Layout';
 import Answer from './pages/Answer';
@@ -19,28 +19,30 @@ function RequireAuth({ children }: { children: ReactElement }) {
     return children;
 }
 
+// A data router (not <BrowserRouter>): the answer page's "leave with unsent changes?" needs useBlocker
+const router = createBrowserRouter([
+    {
+        element: (
+            <RequireAuth>
+                <Layout />
+            </RequireAuth>
+        ),
+        children: [
+            { index: true, element: <Home /> },
+            { path: 's/:id', element: <Answer /> },
+            { path: 's/:id/results', element: <Results /> },
+            { path: 'new', element: <SurveyForm /> },
+            { path: 's/:id/edit', element: <SurveyForm /> },
+            { path: 's/:id/again', element: <SurveyForm /> },
+        ],
+    },
+    { path: '*', element: <Navigate to="/" replace /> },
+]);
+
 export default function App() {
     return (
         <AuthProvider>
-            <BrowserRouter>
-                <Routes>
-                    <Route
-                        element={
-                            <RequireAuth>
-                                <Layout />
-                            </RequireAuth>
-                        }
-                    >
-                        <Route index element={<Home />} />
-                        <Route path="s/:id" element={<Answer />} />
-                        <Route path="s/:id/results" element={<Results />} />
-                        <Route path="new" element={<SurveyForm />} />
-                        <Route path="s/:id/edit" element={<SurveyForm />} />
-                        <Route path="s/:id/again" element={<SurveyForm />} />
-                    </Route>
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-            </BrowserRouter>
+            <RouterProvider router={router} />
         </AuthProvider>
     );
 }
