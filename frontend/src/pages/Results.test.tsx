@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../i18n';
+import * as surveys from '../surveys';
+import Results from './Results';
+import { failure } from './Answer.test-helper';
+import { closedResults, closedView, openView, results } from './Results.test-helper';
+
+vi.mock('../surveys', async (original) => ({
+    ...(await original<typeof import('../surveys')>()),
+    getSurvey: vi.fn(),
+    getResults: vi.fn(),
+    closeRound: vi.fn(),
+    deleteSurvey: vi.fn(),
+}));
+const getSurvey = vi.mocked(surveys.getSurvey);
+const getResults = vi.mocked(surveys.getResults);
+const closeRound = vi.mocked(surveys.closeRound);
+const deleteSurvey = vi.mocked(surveys.deleteSurvey);
+
+beforeAll(() => i18n.changeLanguage('de'));
+beforeEach(() => {
+    vi.resetAllMocks();
+    // jsdom has no layout, so no scrolling
+    Element.prototype.scrollTo = vi.fn();
+});
+
+function show() {
+    const router = createMemoryRouter(
+        [
+            { path: '/s/:id/results', element: <Results /> },
+            { path: '/s/:id/edit', element: null },
+            { path: '/s/:id/again', element: null },
+            { path: '/', element: null },
+        ],
+        { initialEntries: ['/s/s1/results'] },
+    );
+    render(<RouterProvider router={router} />);
+    return router;
+}
+const open = () => {
+    getSurvey.mockResolvedValue(openView);
+    getResults.mockResolvedValue(results);
+};
+
+describe('results page', () => {
+    it('open round: who has submitted and who has not, with Schliessen and Bearbeiten', async () => {
+        open();
+        show();
+        expect(await screen.findByText('1 von 4 abgeschickt')).toBeInTheDocument();
+        const done = screen.getByRole('group', { name: 'abgeschickt' });
+        expect(within(done).getByText('Lena')).toBeInTheDocument();
+        const waiting = screen.getByRole('group', { name: 'noch offen' });
+        expect(within(waiting).getByText('Tim')).toBeInTheDocument();
+        expect(within(done).getByText('Mia')).toBeInTheDocument();
+        expect(within(done).getByText(/hat noch die alte Formulierung beantwortet/)).toBeInTheDocument();
+        const gone = screen.getByRole('group', { name: 'nicht mehr in der App' });
+        expect(within(gone).getByText('Admin')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Schliessen' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Bearbeiten' })).toHaveAttribute('href', '/s/s1/edit');
+        expect(screen.queryByRole('link', { name: 'Nochmals senden' })).not.toBeInTheDocument();
+    });
+
+    it('Schliessen closes the round and reloads', async () => {
+        open();
+        closeRound.mockResolvedValue(closedView);
+        const user = userEvent.setup();
+        show();
+        await user.click(await screen.findByRole('button', { name: 'Schliessen' }));
+        expect(closeRound).toHaveBeenCalledWith('s1');
+        await waitFor(() => expect(getResults).toHaveBeenCalledTimes(2));
+    });
+
+    it('closed round: Nochmals senden instead of Schliessen and Bearbeiten', async () => {
+        getSurvey.mockResolvedValue(closedView);
+        getResults.mockResolvedValue(closedResults);
+        show();
+        expect(await screen.findByRole('link', { name: 'Nochmals senden' })).toHaveAttribute('href', '/s/s1/again');
+        expect(screen.queryByRole('button', { name: 'Schliessen' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Bearbeiten' })).not.toBeInTheDocument();
+        expect(screen.getByText('3 von 4 abgeschickt')).toBeInTheDocument();
+    });
+
+    it('shows counts per cell, a dash where the item was not in the round, and scrolls to the newest round', async () => {
+        open();
+        show();
+        await screen.findByText('Kino');
+        const table = screen.getByRole('table');
+        const row = (name: string) => within(table).getByRole('rowheader', { name }).closest('tr')!;
+        const wandern = within(row('Wandern')).getAllByRole('button');
+        expect(wandern[0]).toHaveTextContent('2·1·0');
+        expect(wandern[1]).toHaveTextContent('1·0·0');
+        expect(wandern[0]).toHaveAccessibleName(/Ja 2, Vielleicht 1, Nein 0/);
+        expect(within(row('Kino')).getByText('–')).toBeInTheDocument();
+        expect(within(table).getByRole('rowheader', { name: 'Zoo' })).toBeInTheDocument();
+        expect(Element.prototype.scrollTo).toHaveBeenCalled();
+    });
+
+    it('tapping a cell shows the names per answer, old wording marked', async () => {
+        open();
+        const user = userEvent.setup();
+        show();
+        await screen.findByText('Kino');
+        const row = within(screen.getByRole('table')).getByRole('rowheader', { name: 'See' }).closest('tr')!;
+        await user.click(within(row).getAllByRole('button')[1]);
+        const dialog = screen.getByRole('dialog');
+        expect(within(dialog).getByText('Lena (alte Formulierung)')).toBeInTheDocument();
+        expect(within(dialog).getByRole('heading', { name: /Nein/ })).toBeInTheDocument();
+        await user.click(within(dialog).getByRole('button', { name: 'Schliessen' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('Löschen asks first, then deletes and goes home', async () => {
+        open();
+        deleteSurvey.mockResolvedValue(undefined);
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+        const user = userEvent.setup();
+        const router = show();
+        await user.click(await screen.findByRole('button', { name: 'Löschen' }));
+        expect(deleteSurvey).not.toHaveBeenCalled();
+        await user.click(screen.getByRole('button', { name: 'Löschen' }));
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(deleteSurvey).toHaveBeenCalledWith('s1');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    });
+
+    it('404 says the survey is gone', async () => {
+        getSurvey.mockRejectedValue(failure(404, 'not_found'));
+        getResults.mockRejectedValue(failure(404, 'not_found'));
+        show();
+        expect(await screen.findByText('Diese Umfrage gibt es nicht mehr')).toBeInTheDocument();
+    });
+});
