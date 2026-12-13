@@ -19,7 +19,7 @@ def test_outsider_gets_404_everywhere(w):
         ("PATCH", f"{base}/round", {"title": "Neu"}),
         ("POST", f"{base}/round/close", None),
         ("POST", f"{base}/rounds", {"title": "x", "items": [{"item_id": item, "text": "a"}], "participants": [1]}),
-        ("PUT", f"{base}/answers", {"answers": [{"item_id": item, "value": "yes"}]}),
+        ("PUT", f"{base}/answers", {"round": 1, "answers": [{"item_id": item, "value": "yes", "changed_at": None}]}),
         ("DELETE", base, None),
         ("GET", f"{base}/results", None),
     ]
@@ -78,6 +78,15 @@ def test_malformed_id_is_404(w):
     r = w.call("Admin", "GET", "/api/surveys/not-a-uuid")
     assert (r.status_code, r.json()["detail"]) == (404, "not_found")
     assert w.call("Admin", "DELETE", "/api/surveys/not-a-uuid").status_code == 404
+
+
+def test_only_the_canonical_spelling_of_an_id_is_found(w):
+    sid = w.create()
+    assert w.view("Admin", sid).status_code == 200
+    # Other spellings of the same uuid are not the id we handed out
+    for other in (sid.replace("-", ""), "{" + sid + "}", f"urn:uuid:{sid}", f" {sid}"):
+        r = w.view("Admin", other)
+        assert (r.status_code, r.json()["detail"]) == (404, "not_found"), other
 
 
 def test_results_never_leak_private_fields(w):

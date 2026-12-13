@@ -21,10 +21,14 @@ class Access:
 
 def _find(db: Session, survey_id: str) -> Survey:
     try:
-        # Normalised: the database holds the canonical lower-case form
-        key = str(uuid.UUID(survey_id, version=4))
+        # uuid.UUID also takes braces, urn: prefixes and missing dashes: only the spelling we hand out is an id
+        parsed = uuid.UUID(survey_id, version=4)
     except ValueError:
         raise NotFound("not_found") from None
+    if str(parsed) != survey_id.lower():
+        raise NotFound("not_found")
+    # The database holds the lower-case form
+    key = str(parsed)
     survey = db.get(Survey, key)
     if survey is None:
         raise NotFound("not_found")

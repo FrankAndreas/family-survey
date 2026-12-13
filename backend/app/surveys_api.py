@@ -165,7 +165,14 @@ def answer(
     if len(given) != len(body.answers):
         # The same entry twice: not a complete set of answers
         raise Conflict("answers_incomplete")
-    surveys.submit(db, access.survey, viewer.user, given)
+    surveys.submit(
+        db,
+        access.survey,
+        viewer.user,
+        given,
+        seen_round=body.round,
+        seen_changed_at={a.item_id: a.changed_at for a in body.answers},
+    )
     db.commit()
     return _view(db, access.survey, viewer)
 
