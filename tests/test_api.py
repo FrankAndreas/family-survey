@@ -77,8 +77,7 @@ def test_submit_after_close_is_409(w):
     w.call("Admin", "POST", f"/api/surveys/{sid}/round/close")
     r = w.call("Lena", "PUT", f"/api/surveys/{sid}/answers",
                json={"answers": [{"item_id": i["item_id"], "value": "yes"} for i in items]})
-    # The viewer lost sight at closing: the open-round rule would say 409, sight says 404; either way nothing is stored
-    assert r.status_code in (404, 409)
+    assert (r.status_code, r.json()["detail"]) == (409, "round_closed")
     assert w.call("Admin", "GET", f"/api/surveys/{sid}/results").json()["rounds"][0]["answers"] == []
 
 
