@@ -20,6 +20,8 @@ default, English per person.
 - **Picture surveys**: compare pairs of pictures ("which do you like better?", up to 20 pairs): pictures come from a
   file, the clipboard, a link or the person's own collection; everyone taps the one they prefer, and the results show
   a count per pair. "My pictures" (link on the start page) holds the collection with labels, categories and search.
+- **Drafts**: "Save draft" keeps an unfinished survey for later, seen only by its author (listed under "Drafts" on the
+  start page); the people are chosen when it is started.
 - Phone first: big buttons, the comparison table scrolls sideways with the item column fixed, three themes, German and English per person.
 
 The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-family-survey-design.md).
