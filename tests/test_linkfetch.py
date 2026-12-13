@@ -331,3 +331,27 @@ def test_route_answers_the_fetch_refusal(w):
 
 def test_route_needs_a_login(client, served):
     assert client.post("/api/pictures/from-link", json={"url": "https://example.org/bild.jpg"}).status_code == 401
+
+
+BAD_NAMES = ["a" * 64 + ".com", "a..b"]
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
+def test_host_that_cannot_be_a_name_is_not_allowed(name):
+    # The real resolver: the name's encoding fails before any lookup, so no network
+    rec = Recorder(lambda request: httpx.Response(200, content=b"x"))
+    resolve = linkfetch.system_resolve
+    call = lambda: linkfetch.fetch(f"http://{name}/x", resolve=resolve, transport=rec.transport)  # noqa: E731
+    assert code_of(call) == "link_not_allowed"
+    assert rec.requests == []
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
+def test_redirect_to_a_host_that_cannot_be_a_name_is_not_allowed(name):
+    def resolve(host, port):
+        return [PUBLIC] if host == "example.org" else linkfetch.system_resolve(host, port)
+
+    rec = Recorder(lambda request: httpx.Response(302, headers={"Location": f"http://{name}/x"}))
+    call = lambda: linkfetch.fetch("http://example.org/x", resolve=resolve, transport=rec.transport)  # noqa: E731
+    assert code_of(call) == "link_not_allowed"
+    assert [r.headers["host"] for r in rec.requests] == ["example.org"]

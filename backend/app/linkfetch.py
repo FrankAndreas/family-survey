@@ -62,6 +62,9 @@ def _checked_address(host: str, port: int, resolve: Callable[[str, int], list[st
     except ValueError:
         try:
             addresses = resolve(host, port)
+        except UnicodeError:
+            # Not a valid name (a label over 63 characters, an empty label): the encoding fails before any lookup
+            raise Refused("link_not_allowed") from None
         except OSError:
             raise Refused("link_failed") from None
     if not addresses or not all(is_public(a) for a in addresses):
