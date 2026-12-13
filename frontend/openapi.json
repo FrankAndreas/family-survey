@@ -475,6 +475,297 @@
         }
       }
     },
+    "/api/pictures": {
+      "post": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Upload",
+        "description": "A picture into one's collection; the same picture again answers the one already there.",
+        "operationId": "upload_api_pictures_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_api_pictures_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "List Pictures",
+        "description": "One's own pictures, newest first. `category`: only that one (\"\" for those without); `q`: the label contains\nit, regardless of case (compared in Python: SQLite's lower() knows only ASCII).",
+        "operationId": "list_pictures_api_pictures_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PictureOut"
+                  },
+                  "title": "Response List Pictures Api Pictures Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pictures/categories": {
+      "get": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Categories",
+        "operationId": "categories_api_pictures_categories_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriesOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pictures/usage": {
+      "get": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Usage",
+        "operationId": "usage_api_pictures_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureUsageOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pictures/{picture_id}": {
+      "patch": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Edit",
+        "operationId": "edit_api_pictures__picture_id__patch",
+        "parameters": [
+          {
+            "name": "picture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Picture Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureEditIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Delete",
+        "operationId": "delete_api_pictures__picture_id__delete",
+        "parameters": [
+          {
+            "name": "picture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Picture Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "pictures"
+        ],
+        "summary": "Picture Bytes",
+        "description": "The picture's bytes, or its thumbnail, for whoever may see it (pictures.visible); for anyone else 404.",
+        "operationId": "picture_bytes_api_pictures__picture_id__get",
+        "parameters": [
+          {
+            "name": "picture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Picture Id"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "thumb",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture (WebP)",
+            "content": {
+              "image/webp": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -583,7 +874,9 @@
         "enum": [
           "yes",
           "maybe",
-          "no"
+          "no",
+          "a",
+          "b"
         ],
         "title": "AnswerValue"
       },
@@ -608,6 +901,72 @@
         ],
         "title": "AnswersIn"
       },
+      "Body_upload_api_pictures_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Without it, the file's name is the label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_api_pictures_post"
+      },
+      "CategoriesOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOut"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "uncategorised": {
+            "type": "integer",
+            "title": "Uncategorised"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "uncategorised"
+        ],
+        "title": "CategoriesOut"
+      },
+      "CategoryOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "CategoryOut"
+      },
       "ConfigOut": {
         "properties": {
           "hub_public_url": {
@@ -625,13 +984,17 @@
               "en"
             ],
             "title": "Default Language"
+          },
+          "picture_limits": {
+            "$ref": "#/components/schemas/PictureLimits"
           }
         },
         "type": "object",
         "required": [
           "hub_public_url",
           "logout_url",
-          "default_language"
+          "default_language",
+          "picture_limits"
         ],
         "title": "ConfigOut"
       },
@@ -851,6 +1214,124 @@
         ],
         "title": "PersonOut",
         "description": "What anyone may know of a person: never e-mail, role, theme or language (those are only in MeOut, for oneself)."
+      },
+      "PictureEditIn": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "title": "PictureEditIn"
+      },
+      "PictureLimits": {
+        "properties": {
+          "max_question": {
+            "type": "integer",
+            "title": "Max Question"
+          },
+          "max_label": {
+            "type": "integer",
+            "title": "Max Label"
+          },
+          "max_category": {
+            "type": "integer",
+            "title": "Max Category"
+          },
+          "max_pairs": {
+            "type": "integer",
+            "title": "Max Pairs"
+          },
+          "max_upload_bytes": {
+            "type": "integer",
+            "title": "Max Upload Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_question",
+          "max_label",
+          "max_category",
+          "max_pairs",
+          "max_upload_bytes"
+        ],
+        "title": "PictureLimits",
+        "description": "The picture surveys' limits from limits.py: the page checks with these, never its own copy."
+      },
+      "PictureOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "uses": {
+            "type": "integer",
+            "title": "Uses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "category",
+          "width",
+          "height",
+          "uses"
+        ],
+        "title": "PictureOut"
+      },
+      "PictureUsageOut": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "bytes"
+        ],
+        "title": "PictureUsageOut"
       },
       "ResultAnswer": {
         "properties": {

@@ -222,6 +222,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pictures
+         * @description One's own pictures, newest first. `category`: only that one ("" for those without); `q`: the label contains
+         *     it, regardless of case (compared in Python: SQLite's lower() knows only ASCII).
+         */
+        get: operations["list_pictures_api_pictures_get"];
+        put?: never;
+        /**
+         * Upload
+         * @description A picture into one's collection; the same picture again answers the one already there.
+         */
+        post: operations["upload_api_pictures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categories */
+        get: operations["categories_api_pictures_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage */
+        get: operations["usage_api_pictures_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures/{picture_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture Bytes
+         * @description The picture's bytes, or its thumbnail, for whoever may see it (pictures.visible); for anyone else 404.
+         */
+        get: operations["picture_bytes_api_pictures__picture_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_api_pictures__picture_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit */
+        patch: operations["edit_api_pictures__picture_id__patch"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -271,13 +352,40 @@ export interface components {
          * AnswerValue
          * @enum {string}
          */
-        AnswerValue: "yes" | "maybe" | "no";
+        AnswerValue: "yes" | "maybe" | "no" | "a" | "b";
         /** AnswersIn */
         AnswersIn: {
             /** Round */
             round: number;
             /** Answers */
             answers: components["schemas"]["AnswerIn"][];
+        };
+        /** Body_upload_api_pictures_post */
+        Body_upload_api_pictures_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Label
+             * @description Without it, the file's name is the label
+             */
+            label?: string | null;
+        };
+        /** CategoriesOut */
+        CategoriesOut: {
+            /** Categories */
+            categories: components["schemas"]["CategoryOut"][];
+            /** Uncategorised */
+            uncategorised: number;
+        };
+        /** CategoryOut */
+        CategoryOut: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
         };
         /** ConfigOut */
         ConfigOut: {
@@ -290,6 +398,7 @@ export interface components {
              * @enum {string}
              */
             default_language: "de" | "en";
+            picture_limits: components["schemas"]["PictureLimits"];
         };
         /** CreatedOut */
         CreatedOut: {
@@ -370,6 +479,51 @@ export interface components {
             name: string;
             /** Color */
             color: string | null;
+        };
+        /** PictureEditIn */
+        PictureEditIn: {
+            /** Label */
+            label?: string | null;
+            /** Category */
+            category?: string | null;
+        };
+        /**
+         * PictureLimits
+         * @description The picture surveys' limits from limits.py: the page checks with these, never its own copy.
+         */
+        PictureLimits: {
+            /** Max Question */
+            max_question: number;
+            /** Max Label */
+            max_label: number;
+            /** Max Category */
+            max_category: number;
+            /** Max Pairs */
+            max_pairs: number;
+            /** Max Upload Bytes */
+            max_upload_bytes: number;
+        };
+        /** PictureOut */
+        PictureOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Category */
+            category: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Uses */
+            uses: number;
+        };
+        /** PictureUsageOut */
+        PictureUsageOut: {
+            /** Count */
+            count: number;
+            /** Bytes */
+            bytes: number;
         };
         /** ResultAnswer */
         ResultAnswer: {
@@ -888,6 +1042,208 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_pictures_api_pictures_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_pictures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_api_pictures_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    categories_api_pictures_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriesOut"];
+                };
+            };
+        };
+    };
+    usage_api_pictures_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureUsageOut"];
+                };
+            };
+        };
+    };
+    picture_bytes_api_pictures__picture_id__get: {
+        parameters: {
+            query?: {
+                size?: "thumb" | null;
+            };
+            header?: never;
+            path: {
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture (WebP) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_pictures__picture_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_api_pictures__picture_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

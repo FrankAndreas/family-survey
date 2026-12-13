@@ -23,6 +23,14 @@ class Conflict(Refused):
     status = 409
 
 
+class TooLarge(Refused):
+    status = 413
+
+
+class Unprocessable(Refused):
+    status = 422
+
+
 def detail(code: str, **params) -> str | dict:
     """The answer's `detail`: the code alone, or with the values the text needs as extra fields."""
     return {"code": code, **params} if params else code

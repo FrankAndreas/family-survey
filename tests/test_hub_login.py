@@ -63,7 +63,10 @@ def test_no_login_through_the_tunnel(client):
 def test_config(client, monkeypatch):
     monkeypatch.setenv("HUB_PUBLIC_URL", "https://home.local.example.ch")
     monkeypatch.setenv("DEFAULT_LANGUAGE", "en")
-    assert client.get("/api/config").json() == {
+    config = client.get("/api/config").json()
+    # The picture limits: test_pictures.py
+    config.pop("picture_limits")
+    assert config == {
         "hub_public_url": "https://home.local.example.ch",
         "logout_url": "https://home.local.example.ch/logout",
         "default_language": "en",

@@ -65,14 +65,16 @@ def test_rules_accept_each_limit():
 
 
 # Where a limit would be copied: a column length, a pydantic length, a comparison. Not any 200 or 30 (a status code, a
-# number of days). Migrations are history and keep the numbers they were written with
-LIMIT_COPY = re.compile(r"(String\(|_length\s*=\s*|[<>]=?\s*)(120|200|30)\b")
+# number of days). Migrations are history and keep the numbers they were written with. MAX_PAIRS (20) is left out:
+# String(20) is the theme column, not a copy
+LIMIT_COPY = re.compile(r"(String\(|_length\s*=\s*|[<>]=?\s*)(120|200|30|40|1600|400)\b")
 
 
 def test_the_limit_scan_finds_copies_and_nothing_else():
-    for copy in ['String(120)', 'max_length=200', 'if len(items) > 30:', 'n >= 30']:
+    copies = ['String(120)', 'max_length=200', 'if len(items) > 30:', 'n >= 30', 'String(40)', 'edge > 1600', 'w <= 400']
+    for copy in copies:
         assert LIMIT_COPY.search(copy), copy
-    for other in ['status_code=200', 'timedelta(days=30)', 'return 120', 'String(1200)']:
+    for other in ['status_code=200', 'timedelta(days=30)', 'return 120', 'String(1200)', 'status = 400', 'String(20)']:
         assert not LIMIT_COPY.search(other), other
 
 

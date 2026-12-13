@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     UniqueConstraint,
     text,
@@ -16,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from .database import Base
-from .limits import MAX_ITEM, MAX_TITLE
+from .limits import MAX_CATEGORY, MAX_ITEM, MAX_LABEL, MAX_QUESTION, MAX_TITLE
 from .timeutil import utcnow
 
 
@@ -56,6 +57,18 @@ class AnswerValue(str, enum.Enum):
     YES = "yes"
     MAYBE = "maybe"
     NO = "no"
+    # Picture surveys: the first or the second picture of a pair
+    A = "a"
+    B = "b"
+
+
+class SurveyKind(str, enum.Enum):
+    YES_NO = "yes_no"
+    PICTURES = "pictures"
+
+
+def _values(e):
+    return [m.value for m in e]
 
 
 def _new_id() -> str:
@@ -69,6 +82,9 @@ class Survey(Base):
     id = Column(String(36), primary_key=True, default=_new_id)
     author_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     title = Column(String(MAX_TITLE), nullable=False)
+    kind = Column(Enum(SurveyKind, values_callable=_values), nullable=False, server_default=SurveyKind.YES_NO.value)
+    # Picture surveys only: what is asked of every pair
+    question = Column(String(MAX_QUESTION))
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     author = relationship("User")
@@ -116,6 +132,12 @@ class RoundItem(Base):
     # Set when the wording was changed in this round, with the wording before
     changed_at = Column(DateTime)
     previous_text = Column(String(MAX_ITEM))
+    # Picture surveys: the pair's two pictures and their labels as shown in this round (None for yes/no entries). A
+    # picture in use can't be deleted (RESTRICT)
+    picture_a_id = Column(String(36), ForeignKey("pictures.id", ondelete="RESTRICT"))
+    picture_b_id = Column(String(36), ForeignKey("pictures.id", ondelete="RESTRICT"))
+    label_a = Column(String(MAX_LABEL))
+    label_b = Column(String(MAX_LABEL))
 
 
 class RoundParticipant(Base):
@@ -141,4 +163,26 @@ class Answer(Base):
     round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
     item_id = Column(Integer, ForeignKey("items.id", ondelete="CASCADE"), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
-    value = Column(Enum(AnswerValue, values_callable=lambda e: [m.value for m in e]), nullable=False)
+    value = Column(Enum(AnswerValue, values_callable=_values), nullable=False)
+
+
+class Picture(Base):
+    """A picture in its owner's collection, stored processed (WebP, upright, shrunk, no metadata) with a thumbnail."""
+
+    __tablename__ = "pictures"
+    # The same picture added again is the one already there
+    __table_args__ = (UniqueConstraint("owner_id", "sha256", name="uq_pictures_owner_id"),)
+
+    # A uuid like the surveys': its URL serves the bytes, so it must not be guessable
+    id = Column(String(36), primary_key=True, default=_new_id)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    label = Column(String(MAX_LABEL), nullable=False, default="", server_default="")
+    # "": no category
+    category = Column(String(MAX_CATEGORY), nullable=False, default="", server_default="")
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    # Of the stored (processed) bytes
+    sha256 = Column(String(64), nullable=False)
+    content = Column(LargeBinary, nullable=False)
+    thumb = Column(LargeBinary, nullable=False)
+    width = Column(Integer, nullable=False)
+    height = Column(Integer, nullable=False)

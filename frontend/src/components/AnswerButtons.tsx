@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import type { AnswerValue } from '../surveys';
 
+// The answers of a yes/no survey (a picture survey's a/b are chosen by tapping a picture)
+type YesNoValue = Exclude<AnswerValue, 'a' | 'b'>;
+
 // Icon and word, never colour alone: the chosen one is also filled, and says so to screen readers (aria-pressed)
-const CHOICES: { value: AnswerValue; icon: string }[] = [
+const CHOICES: { value: YesNoValue; icon: string }[] = [
     { value: 'yes', icon: '✓' },
     { value: 'maybe', icon: '?' },
     { value: 'no', icon: '✕' },
