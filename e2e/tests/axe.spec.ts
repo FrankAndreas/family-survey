@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { login, newPerson } from './helpers';
+import { answerAll, login, newPerson, startSurvey, withTheme } from './helpers';
 
 async function noViolations(page: Page, state: string) {
     const { violations } = await new AxeBuilder({ page })
@@ -11,15 +11,38 @@ async function noViolations(page: Page, state: string) {
 
 // Every theme the hub offers (only the person's theme in the answer the page sees is changed)
 for (const theme of ['aurora', 'light', 'pastel']) test(`no serious accessibility violations (${theme})`, async ({ page, request }) => {
-    await page.route('**/api/me', async route => {
-        if (route.request().method() !== 'GET') return route.fallback();
-        const response = await route.fetch();
-        await route.fulfill({ response, json: { ...(await response.json()), theme } });
-    });
-    const parent = await newPerson(request);
-    const errors = await login(page, parent.name);
-    await expect(page.getByRole('heading', { name: 'Surveys' })).toBeVisible();
+    await withTheme(page, theme);
+    const author = await newPerson(request);
+    const lena = await newPerson(request);
+    const id = await startSurvey(request, author, 'Weekend', ['Zoo', 'Cinema'], [lena]);
+    await answerAll(request, lena, id, 'maybe');
+    const errors = await login(page, author.name);
+    await expect(page.getByRole('heading', { name: 'Surveys', exact: true })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await noViolations(page, '/');
+
+    await page.goto('/new');
+    await expect(page.getByRole('heading', { name: 'New survey' })).toBeVisible();
+    await noViolations(page, '/new');
+
+    // The results, with the table and a cell's names open
+    await page.goto(`/s/${id}/results`);
+    await expect(page.getByRole('heading', { name: 'Weekend' })).toBeVisible();
+    await noViolations(page, 'results');
+    await page.getByRole('row', { name: /Zoo/ }).getByRole('button').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await noViolations(page, 'names');
+
+    // The answer page of a participant, unanswered and then answered
+    const second = await newPerson(request);
+    const other = await startSurvey(request, author, 'Barbecue', ['Saturday'], [second]);
+    await login(page, second.name);
+    await page.goto(`/s/${other}`);
+    await expect(page.getByRole('heading', { name: 'Barbecue' })).toBeVisible();
+    await noViolations(page, 'answer');
+    await page.getByRole('group', { name: 'Saturday' }).getByRole('button', { name: 'Yes' }).click();
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByRole('status')).toContainText('Submitted.');
+    await noViolations(page, 'answer submitted');
     expect(errors).toEqual([]);
 });

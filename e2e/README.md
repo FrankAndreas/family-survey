@@ -9,8 +9,8 @@ Playwright starts its own family hub (port 8131, from a family-hub checkout next
 cd e2e
 npm ci
 npx playwright install chromium
-E2E_PYTHON=../venv/bin/python HUB_PYTHON=../../family-hub/.superpowers/venv/bin/python npm test
+E2E_PYTHON=../venv/bin/python HUB_PYTHON=../../family-hub/venv/bin/python npm test
 ```
 
 `E2E_PYTHON` is the Python that has the backend's packages (the repo's `venv`). Projects: `desktop` runs the
-accessibility test; `phone` (Pixel 7) runs the phone layout and accessibility tests.
+survey, visibility and accessibility tests; `phone` (Pixel 7) runs the phone layout and accessibility tests.

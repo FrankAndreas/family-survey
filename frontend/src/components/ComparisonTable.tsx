@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Cell, Row } from '../comparison';
 import { formatMoment } from '../format';
 import type { ResultsOut } from '../surveys';
-import { BUTTON_SECONDARY, CARD } from '../ui';
+import { BUTTON_SECONDARY, CARD, CARD_BOX } from '../ui';
 import Modal from './Modal';
 
 type Props = { rounds: ResultsOut['rounds']; rows: Row[] };
@@ -29,7 +29,7 @@ export default function ComparisonTable({ rounds, rows }: Props) {
     return (
         <section aria-label={t('results.comparison')} className="space-y-2">
             <p className="text-sm text-muted">{t('results.legend')}</p>
-            <div ref={scroller} className={`${CARD} overflow-x-auto p-0`}>
+            <div ref={scroller} className={`${CARD_BOX} overflow-x-auto`}>
                 <table className="w-full border-collapse text-left">
                     <thead>
                         <tr>

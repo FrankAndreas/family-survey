@@ -92,7 +92,7 @@ const de = {
         legend: 'Zahlen: Ja · Vielleicht · Nein',
         item: 'Punkt',
         notInRound: 'nicht in dieser Runde',
-        cellLabel: 'Ja {{yes}}, Vielleicht {{maybe}}, Nein {{no}}. Namen zeigen',
+        cellLabel: '{{yes}}·{{maybe}}·{{no}}: Ja {{yes}}, Vielleicht {{maybe}}, Nein {{no}}. Namen zeigen',
         namesTitle: '{{item}}, Runde {{round}}',
         oldWording: '{{name}} (alte Formulierung)',
         noOne: 'niemand',

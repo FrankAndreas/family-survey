@@ -94,7 +94,7 @@ const en: typeof de = {
         legend: 'Numbers: Yes · Maybe · No',
         item: 'Item',
         notInRound: 'not in this round',
-        cellLabel: 'Yes {{yes}}, Maybe {{maybe}}, No {{no}}. Show names',
+        cellLabel: '{{yes}}·{{maybe}}·{{no}}: Yes {{yes}}, Maybe {{maybe}}, No {{no}}. Show names',
         namesTitle: '{{item}}, round {{round}}',
         oldWording: '{{name}} (old wording)',
         noOne: 'nobody',
