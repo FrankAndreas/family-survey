@@ -8,8 +8,8 @@ import { BUTTON_SECONDARY, CARD, CARD_BOX } from '../ui';
 import Modal from './Modal';
 
 type Props = { rounds: ResultsOut['rounds']; rows: Row[] };
-// title: what the row is called (a pair without labels by its number)
-type Picked = { row: Row; title: string; round: number; cell: YesNoCell | PairCell };
+// As the item was in the round of the cell: title (a pair without labels by its place there) and a pair's labels
+type Picked = { title: string; labels: { a: string; b: string }; round: number; cell: YesNoCell | PairCell };
 
 const ANSWERS = [
     { value: 'yes', icon: '✓' },
@@ -50,8 +50,19 @@ export default function ComparisonTable({ rounds, rows }: Props) {
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map((row, index) => {
-                            const title = row.pair ? row.text || t('form.pair', { n: index + 1 }) : row.text;
+                        {rows.map((row) => {
+                            // The item as it was in round r: its wording, labels and place there
+                            const pick = (r: number, cell: YesNoCell | PairCell): Picked => {
+                                const items = rounds[r].items;
+                                const position = items.findIndex((item) => item.item_id === row.itemId);
+                                const item = items[position];
+                                return {
+                                    title: row.pair ? item.text || t('form.pair', { n: position + 1 }) : item.text,
+                                    labels: { a: item.label_a ?? '', b: item.label_b ?? '' },
+                                    round: rounds[r].number,
+                                    cell,
+                                };
+                            };
                             return (
                             <tr key={row.itemId} className="border-t border-line">
                                 <th scope="row" className="sticky left-0 z-10 bg-card p-3 font-medium">
@@ -68,7 +79,7 @@ export default function ComparisonTable({ rounds, rows }: Props) {
                                                         ? t('results.pairCellLabel', { a: cell.a, b: cell.b })
                                                         : t('results.cellLabel', { yes: cell.yes.length, maybe: cell.maybe.length, no: cell.no.length })
                                                 }
-                                                onClick={() => setPicked({ row, title, round: rounds[r].number, cell })}
+                                                onClick={() => setPicked(pick(r, cell))}
                                             >
                                                 {isPairCell(cell) ? <PairCount cell={cell} /> : `${cell.yes.length}·${cell.maybe.length}·${cell.no.length}`}
                                             </button>
@@ -118,13 +129,13 @@ function PairCount({ cell }: { cell: PairCell }) {
 // The names per answer of one cell; people who answered before a rewording are marked
 function Names({ picked, onClose }: { picked: Picked; onClose: () => void }) {
     const { t } = useTranslation();
-    const { row, title, round, cell } = picked;
+    const { title, labels, round, cell } = picked;
     const old = new Set(cell.oldWording.map((p) => p.id));
     const groups = isPairCell(cell)
         ? (['a', 'b'] as const).map((side) => ({
               key: side,
               icon: '',
-              title: (side === 'a' ? row.pair!.labelA : row.pair!.labelB) || t('pictures.alt', { side: side.toUpperCase() }),
+              title: labels[side] || t('pictures.alt', { side: side.toUpperCase() }),
               people: cell.names[side],
           }))
         : ANSWERS.map(({ value, icon }) => ({ key: value, icon, title: t(`answer.${value}`), people: cell[value] }));

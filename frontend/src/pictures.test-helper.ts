@@ -16,5 +16,6 @@ export const MEER = 'Meer';
 
 // A picture used by surveys (the page shows "in N Umfragen" and cannot delete it)
 export const used = (id: string, label: string, uses: number) => ({ ...picture(id, label, 'Ferien'), uses });
+export const strandUsed = used('p-strand', 'Strand', 2);
 export const PASTA = 'Pasta';
 export const ESSEN = 'Essen';

@@ -11,7 +11,7 @@ type Props = { item: RoundItemOut; value: Side | undefined; onChange: (value: Si
 const SIDES: Side[] = ['a', 'b'];
 
 // One pair of a picture survey: two pictures side by side, one to choose (a radio group; a choice is required, so
-// tapping the chosen one again keeps it). A small magnifier on each opens the picture full screen
+// tapping the chosen one again keeps it). A magnifier in each picture's corner opens it full screen
 export default function PairChoice({ item, value, onChange, number }: Props) {
     const { t } = useTranslation();
     const [enlarged, setEnlarged] = useState<Side | null>(null);
@@ -35,44 +35,48 @@ export default function PairChoice({ item, value, onChange, number }: Props) {
 
     return (
         <div className="space-y-2">
-            <div role="radiogroup" aria-label={groupName} className="grid grid-cols-2 gap-3">
-                {SIDES.map((side) => {
-                    const chosen = value === side;
-                    return (
-                        <button
-                            key={side}
-                            ref={(el) => void (buttons.current[side] = el)}
-                            type="button"
-                            role="radio"
-                            aria-checked={chosen}
-                            tabIndex={value === undefined || chosen ? 0 : -1}
-                            onClick={() => onChange(side)}
-                            onKeyDown={(event) => move(event, side)}
-                            className={`relative flex flex-col gap-2 rounded-lg border-4 p-1 text-center focus:outline-none focus:ring-2 focus:ring-accent ${
-                                chosen ? 'border-accent' : 'border-line'
-                            } ${value !== undefined && !chosen ? 'opacity-70' : ''}`}
-                        >
-                            <img src={pictureUrl(picture[side]!)} alt="" loading="lazy" className="aspect-square w-full rounded object-contain" />
-                            <span className="font-medium">
-                                {chosen && <span aria-hidden>✓ </span>}
-                                {name(side)}
-                            </span>
-                        </button>
-                    );
-                })}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-                {SIDES.map((side) => (
-                    <button
-                        key={side}
-                        type="button"
-                        className={`${BUTTON_SECONDARY} min-h-11 text-sm`}
-                        aria-label={t('answer.enlarge', { name: name(side) })}
-                        onClick={() => setEnlarged(side)}
-                    >
-                        <span aria-hidden>🔍</span>
-                    </button>
-                ))}
+            <div className="relative">
+                <div role="radiogroup" aria-label={groupName} className="grid grid-cols-2 gap-3">
+                    {SIDES.map((side) => {
+                        const chosen = value === side;
+                        return (
+                            <button
+                                key={side}
+                                ref={(el) => void (buttons.current[side] = el)}
+                                type="button"
+                                role="radio"
+                                aria-checked={chosen}
+                                tabIndex={value === undefined || chosen ? 0 : -1}
+                                onClick={() => onChange(side)}
+                                onKeyDown={(event) => move(event, side)}
+                                className={`relative flex flex-col gap-2 rounded-lg border-4 p-1 text-center focus:outline-none focus:ring-2 focus:ring-accent ${
+                                    chosen ? 'border-accent' : 'border-line'
+                                } ${value !== undefined && !chosen ? 'opacity-70' : ''}`}
+                            >
+                                <img src={pictureUrl(picture[side]!)} alt="" loading="lazy" className="aspect-square w-full rounded object-contain" />
+                                <span className="font-medium">
+                                    {chosen && <span aria-hidden>✓ </span>}
+                                    {name(side)}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+                {/* On each picture's corner, but outside the radio group: a button can't sit inside another */}
+                <div className="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-2 gap-3">
+                    {SIDES.map((side) => (
+                        <div key={side} className="flex justify-end p-2">
+                            <button
+                                type="button"
+                                className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card/90 hover:bg-hover focus:outline-none focus:ring-2 focus:ring-accent"
+                                aria-label={t('answer.enlarge', { name: name(side) })}
+                                onClick={() => setEnlarged(side)}
+                            >
+                                <span aria-hidden>🔍</span>
+                            </button>
+                        </div>
+                    ))}
+                </div>
             </div>
             {enlarged && (
                 <Modal

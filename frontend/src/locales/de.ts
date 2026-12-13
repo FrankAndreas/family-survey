@@ -198,6 +198,7 @@ const de = {
         label_too_long: 'Eine Beschriftung darf höchstens {{max}} Zeichen lang sein.',
         category_too_long: 'Eine Kategorie darf höchstens {{max}} Zeichen lang sein.',
         unknown_picture: 'Dieses Bild gibt es in deinen Bildern nicht (mehr).',
+        fields_wrong_kind: 'Diese Angaben passen nicht zu dieser Art von Umfrage. Lade die Seite neu und versuche es nochmals.',
         picture_in_use: 'Dieses Bild wird noch in einer Umfrage gebraucht.',
         picture_unreadable: 'Das Bild konnte nicht gelesen werden. Möglich sind JPEG, PNG, WebP, GIF und HEIC. Bei einem Link: kopiere die Adresse des Bildes selbst (Rechtsklick → Bildadresse kopieren), nicht die der Webseite.',
         picture_too_big: 'Das Bild ist zu gross. Möglich sind höchstens {{max}} MB.',

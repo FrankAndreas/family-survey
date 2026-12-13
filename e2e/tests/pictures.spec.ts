@@ -14,7 +14,7 @@ test('a picture survey: made from uploads and the collection, answered by tappin
     const errors = await login(page, author.name);
     const lenaErrors = await login(lenaPage, lena.name);
     const guestPage = await otherPage(browser);
-    await login(guestPage, guest.name);
+    const guestErrors = await login(guestPage, guest.name);
 
     // The author: pair 1 from two uploaded files, pair 2 with a picture from the collection and one more upload
     await page.getByRole('link', { name: 'New survey' }).click();
@@ -38,7 +38,6 @@ test('a picture survey: made from uploads and the collection, answered by tappin
     await page.getByRole('button', { name: 'Start survey' }).click();
     await expect(page.getByRole('heading', { name: 'Colours' })).toBeVisible();
     await expect(page.getByText('0 of 1 submitted').first()).toBeVisible();
-    const id = new URL(page.url()).pathname.split('/')[2];
 
     // Lena taps the first picture of pair 1 and the second of pair 2
     await lenaPage.reload();
@@ -61,7 +60,11 @@ test('a picture survey: made from uploads and the collection, answered by tappin
     await expect(cells.nth(0)).toHaveText(/^\s*1\s*:\s*0\s*$/);
     await expect(cells.nth(1)).toHaveText(/^\s*0\s*:\s*1\s*$/);
 
-    // Someone who was not asked cannot get the picture; Lena and the author can
+    // Someone who was not asked doesn't see the survey on their start page, nor can they get the picture; Lena and the
+    // author can
+    await guestPage.reload();
+    await expect(guestPage.getByRole('heading', { name: 'Surveys', level: 1 })).toBeVisible();
+    await expect(guestPage.getByRole('link', { name: /Colours/ })).toHaveCount(0);
     const idOfPicture = pictureUrl!.split('/').pop()!;
     const headers = (token: string) => ({ Authorization: `Bearer ${token}` });
     expect((await request.get(`${API}/pictures/${idOfPicture}`, { headers: headers(guest.token) })).status()).toBe(404);
@@ -82,5 +85,5 @@ test('a picture survey: made from uploads and the collection, answered by tappin
     await expect(page.getByRole('button', { name: 'Sky' })).toBeVisible();
     expect(errors).toEqual([]);
     expect(lenaErrors).toEqual([]);
-    void id;
+    expect(guestErrors).toEqual([]);
 });

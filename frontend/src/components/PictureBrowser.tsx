@@ -28,6 +28,7 @@ export default function PictureBrowser({ onPick, reload = 0 }: Props) {
         pictureCategories().then(
             (list) => {
                 if (!current) return;
+                setError(null);
                 setCategories(list);
                 // The chosen category is gone (its last picture moved or was deleted): back to all
                 setCategory((chosen) => (chosen && !list.categories.some((c) => c.name === chosen) ? undefined : chosen));
@@ -42,7 +43,12 @@ export default function PictureBrowser({ onPick, reload = 0 }: Props) {
     useEffect(() => {
         let current = true;
         listPictures({ category, q: query.trim() || undefined }).then(
-            (list) => current && setFound(list),
+            (list) => {
+                if (!current) return;
+                // A load that works again clears the error of one that failed
+                setError(null);
+                setFound(list);
+            },
             (e: unknown) => current && setError(errorMessage(e)),
         );
         return () => {

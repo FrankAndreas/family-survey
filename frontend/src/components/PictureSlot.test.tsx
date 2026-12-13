@@ -236,4 +236,64 @@ describe('PictureSlot', () => {
         await user.type(screen.getByRole('textbox', { name: 'Beschriftung A' }), '!');
         expect(onChange).toHaveBeenLastCalledWith({ ...asSlot(strand), label: `${strand.label}!` });
     });
+    it('a paste into a slot that already has a picture does nothing', () => {
+        render(<Harness start={asSlot(strand)} />);
+        paste(screen.getByRole('group', { name: 'Bild A, Paar 1' }), [png('image.png')]);
+        expect(uploadPicture).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('Enter in the link field while an upload is running starts no second request', async () => {
+        const user = userEvent.setup();
+        let arrive: (p: pictures.PictureOut) => void = () => undefined;
+        uploadPicture.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+        render(<Harness />);
+        const field = screen.getByRole('textbox', { name: 'Link zu einem Bild' });
+        await user.type(field, 'https://example.org/a.jpg');
+        await user.upload(screen.getByLabelText('Datei wählen'), png());
+        await user.type(field, '{Enter}');
+        expect(pictureFromLink).not.toHaveBeenCalled();
+        arrive(strand);
+        expect(await screen.findByDisplayValue('Strand')).toBeInTheDocument();
+    });
+
+    it('Enter in the link field takes the link', async () => {
+        const user = userEvent.setup();
+        pictureFromLink.mockResolvedValue(strand);
+        render(<Harness />);
+        await user.type(screen.getByRole('textbox', { name: 'Link zu einem Bild' }), 'https://example.org/a.jpg{Enter}');
+        expect(pictureFromLink).toHaveBeenCalledWith('https://example.org/a.jpg');
+        expect(await screen.findByDisplayValue('Strand')).toBeInTheDocument();
+    });
+
+    it('the same file chosen again after a refusal is tried again', async () => {
+        const user = userEvent.setup();
+        uploadPicture.mockRejectedValueOnce(failure(422, 'picture_unreadable')).mockResolvedValueOnce(strand);
+        render(<Harness />);
+        const file = png();
+        await user.upload(screen.getByLabelText('Datei wählen'), file);
+        expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('errors.picture_unreadable'));
+        await user.upload(screen.getByLabelText('Datei wählen'), file);
+        expect(await screen.findByDisplayValue('Strand')).toBeInTheDocument();
+        expect(uploadPicture).toHaveBeenCalledTimes(2);
+    });
+
+    it('a category saved for a picture that was swapped meanwhile leaves the new picture alone', async () => {
+        const user = userEvent.setup();
+        let answer: (p: pictures.PictureOut) => void = () => undefined;
+        patchPicture.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        render(<Harness start={asSlot(pizza)} />);
+        await user.type(screen.getByRole('combobox', { name: 'Kategorie A' }), ' Essen');
+        await user.tab();
+        await waitFor(() => expect(patchPicture).toHaveBeenCalledWith('p-pizza', { category: 'Essen' }));
+        await user.click(screen.getByRole('button', { name: 'Bild ändern' }));
+        vi.mocked(pictures.listPictures).mockResolvedValue([strand]);
+        await user.click(screen.getByRole('button', { name: 'Aus meinen Bildern' }));
+        await user.click(await screen.findByRole('button', { name: 'Strand' }));
+        onChange.mockClear();
+        answer({ ...pizza, category: 'Essen' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(onChange).not.toHaveBeenCalled();
+        expect(screen.getByRole('combobox', { name: 'Kategorie A' })).toHaveValue('Ferien');
+    });
 });

@@ -200,6 +200,7 @@ const en: typeof de = {
         label_too_long: 'A label can be at most {{max}} characters long.',
         category_too_long: 'A category can be at most {{max}} characters long.',
         unknown_picture: 'This picture is not (or no longer) among your pictures.',
+        fields_wrong_kind: 'These details don\'t fit this kind of survey. Reload the page and try again.',
         picture_in_use: 'This picture is still used in a survey.',
         picture_unreadable: 'The picture could not be read. JPEG, PNG, WebP, GIF and HEIC work. For a link: copy the address of the picture itself (right click → copy image address), not the web page.',
         picture_too_big: 'The picture is too big. At most {{max}} MB is possible.',

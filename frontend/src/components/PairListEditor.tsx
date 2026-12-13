@@ -31,9 +31,9 @@ export default function PairListEditor({ pairs, onChange, limits, locked = false
     };
     const set = (key: string, patch: Partial<FormPair>) => change(latest.current.map((p) => (p.key === key ? { ...p, ...patch } : p)));
     const move = (from: number, by: number) => {
-        const next = [...pairs];
+        const next = [...latest.current];
         [next[from], next[from + by]] = [next[from + by], next[from]];
-        onChange(next);
+        change(next);
     };
     return (
         <div className="space-y-3">
@@ -50,7 +50,7 @@ export default function PairListEditor({ pairs, onChange, limits, locked = false
                                 <button type="button" className={SMALL} disabled={i === pairs.length - 1} aria-label={t('form.movePairDown', { n: i + 1 })} onClick={() => move(i, 1)}>
                                     <span aria-hidden>↓</span>
                                 </button>
-                                <button type="button" className={SMALL} aria-label={t('form.removePair', { n: i + 1 })} onClick={() => onChange(pairs.filter((o) => o.key !== pair.key))}>
+                                <button type="button" className={SMALL} aria-label={t('form.removePair', { n: i + 1 })} onClick={() => change(latest.current.filter((o) => o.key !== pair.key))}>
                                     <span aria-hidden>✕</span>
                                 </button>
                             </div>
@@ -69,7 +69,7 @@ export default function PairListEditor({ pairs, onChange, limits, locked = false
             {locked ? (
                 <p className="text-sm text-muted">{t('form.picturesFixed')}</p>
             ) : (
-            <button type="button" className={BUTTON_SECONDARY} disabled={pairs.length >= limits.max_pairs} onClick={() => onChange([...pairs, newPair()])}>
+            <button type="button" className={BUTTON_SECONDARY} disabled={pairs.length >= limits.max_pairs} onClick={() => change([...latest.current, newPair()])}>
                 + {t('form.addPair')}
             </button>
             )}
