@@ -50,4 +50,4 @@ def list_users(request: Request, _viewer: auth.Viewer = Depends(auth.get_viewer)
         except hub.HubUnavailable:
             raise api_error(503, "hub_unavailable") from None
     active = db.query(models.User).filter(models.User.is_active.is_(True)).order_by(models.User.name_key)
-    return [schemas.PersonOut(id=u.id, name=u.name, role=u.role) for u in active]
+    return [schemas.PersonOut(id=u.id, name=u.name, color=u.color) for u in active]

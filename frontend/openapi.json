@@ -74,6 +74,383 @@
         }
       }
     },
+    "/api/home": {
+      "get": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Home",
+        "operationId": "home_api_home_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/surveys/{survey_id}": {
+      "get": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Get Survey",
+        "operationId": "get_survey_api_surveys__survey_id__get",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Delete",
+        "operationId": "delete_api_surveys__survey_id__delete",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/surveys": {
+      "post": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Create",
+        "operationId": "create_api_surveys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/surveys/{survey_id}/round": {
+      "patch": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Edit Round",
+        "operationId": "edit_round_api_surveys__survey_id__round_patch",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoundEditIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/surveys/{survey_id}/round/close": {
+      "post": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Close",
+        "operationId": "close_api_surveys__survey_id__round_close_post",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/surveys/{survey_id}/rounds": {
+      "post": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Again",
+        "operationId": "again_api_surveys__survey_id__rounds_post",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/surveys/{survey_id}/answers": {
+      "put": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Answer",
+        "operationId": "answer_api_surveys__survey_id__answers_put",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/surveys/{survey_id}/results": {
+      "get": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Results",
+        "operationId": "results_api_surveys__survey_id__results_get",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -93,6 +470,102 @@
   },
   "components": {
     "schemas": {
+      "AgainIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgainItemIn"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "participants": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Participants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "items",
+          "participants"
+        ],
+        "title": "AgainIn"
+      },
+      "AgainItemIn": {
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "text"
+        ],
+        "title": "AgainItemIn"
+      },
+      "AnswerIn": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "value": {
+            "$ref": "#/components/schemas/AnswerValue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "value"
+        ],
+        "title": "AnswerIn"
+      },
+      "AnswerValue": {
+        "type": "string",
+        "enum": [
+          "yes",
+          "maybe",
+          "no"
+        ],
+        "title": "AnswerValue"
+      },
+      "AnswersIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerIn"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answers"
+        ],
+        "title": "AnswersIn"
+      },
       "ConfigOut": {
         "properties": {
           "hub_public_url": {
@@ -119,6 +592,74 @@
           "default_language"
         ],
         "title": "ConfigOut"
+      },
+      "CreatedOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "CreatedOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HomeOut": {
+        "properties": {
+          "to_answer": {
+            "items": {
+              "$ref": "#/components/schemas/ToAnswer"
+            },
+            "type": "array",
+            "title": "To Answer"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/Mine"
+            },
+            "type": "array",
+            "title": "Mine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "to_answer",
+          "mine"
+        ],
+        "title": "HomeOut"
+      },
+      "ItemTextIn": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "text"
+        ],
+        "title": "ItemTextIn"
       },
       "MeOut": {
         "properties": {
@@ -173,6 +714,71 @@
         ],
         "title": "MeOut"
       },
+      "Mine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          },
+          "submitted": {
+            "type": "integer",
+            "title": "Submitted"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "round",
+          "open",
+          "submitted",
+          "total"
+        ],
+        "title": "Mine"
+      },
+      "ParticipantOut": {
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/PersonOut"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "submitted": {
+            "type": "boolean",
+            "title": "Submitted"
+          },
+          "needs_check": {
+            "type": "boolean",
+            "title": "Needs Check"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person",
+          "active",
+          "submitted",
+          "needs_check"
+        ],
+        "title": "ParticipantOut"
+      },
       "PersonOut": {
         "properties": {
           "id": {
@@ -183,18 +789,439 @@
             "type": "string",
             "title": "Name"
           },
-          "role": {
-            "$ref": "#/components/schemas/UserRole"
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "role"
+          "color"
         ],
         "title": "PersonOut",
-        "description": "What a person picker needs of a person."
+        "description": "What anyone may know of a person: never e-mail, role, theme or language (those are only in MeOut, for oneself)."
+      },
+      "ResultAnswer": {
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/PersonOut"
+          },
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "value": {
+            "$ref": "#/components/schemas/AnswerValue"
+          },
+          "old_wording": {
+            "type": "boolean",
+            "title": "Old Wording"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person",
+          "item_id",
+          "value",
+          "old_wording"
+        ],
+        "title": "ResultAnswer"
+      },
+      "ResultItem": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "text"
+        ],
+        "title": "ResultItem"
+      },
+      "ResultsOut": {
+        "properties": {
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundResult"
+            },
+            "type": "array",
+            "title": "Rounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rounds"
+        ],
+        "title": "ResultsOut"
+      },
+      "RoundEditIn": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ItemTextIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "add": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Add",
+            "default": []
+          },
+          "remove": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Remove",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "RoundEditIn"
+      },
+      "RoundItemOut": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "previous_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Text"
+          },
+          "changed_since_my_submit": {
+            "type": "boolean",
+            "title": "Changed Since My Submit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "text",
+          "changed_at",
+          "previous_text",
+          "changed_since_my_submit"
+        ],
+        "title": "RoundItemOut"
+      },
+      "RoundResult": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "submitted": {
+            "type": "integer",
+            "title": "Submitted"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResultItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/ResultAnswer"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "opened_at",
+          "closed_at",
+          "submitted",
+          "total",
+          "items",
+          "answers"
+        ],
+        "title": "RoundResult"
+      },
+      "RoundView": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoundItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "opened_at",
+          "closed_at",
+          "items"
+        ],
+        "title": "RoundView"
+      },
+      "SurveyIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "participants": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Participants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "items",
+          "participants"
+        ],
+        "title": "SurveyIn"
+      },
+      "SurveyView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "author": {
+            "$ref": "#/components/schemas/PersonOut"
+          },
+          "is_author": {
+            "type": "boolean",
+            "title": "Is Author"
+          },
+          "is_participant": {
+            "type": "boolean",
+            "title": "Is Participant"
+          },
+          "round": {
+            "$ref": "#/components/schemas/RoundView"
+          },
+          "my_answers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/AnswerValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Answers"
+          },
+          "my_submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Submitted At"
+          },
+          "participants": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ParticipantOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participants"
+          },
+          "default_participants": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Participants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "author",
+          "is_author",
+          "is_participant",
+          "round",
+          "my_answers",
+          "my_submitted_at",
+          "participants",
+          "default_participants"
+        ],
+        "title": "SurveyView"
+      },
+      "ToAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "author": {
+            "$ref": "#/components/schemas/PersonOut"
+          },
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "submitted",
+              "check"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "author",
+          "round",
+          "status"
+        ],
+        "title": "ToAnswer"
       },
       "UserRole": {
         "type": "string",
@@ -203,6 +1230,46 @@
           "CHILD"
         ],
         "title": "UserRole"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

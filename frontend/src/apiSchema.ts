@@ -64,6 +64,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home */
+        get: operations["home_api_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Survey */
+        get: operations["get_survey_api_surveys__survey_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_api_surveys__survey_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["create_api_surveys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}/round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Round */
+        patch: operations["edit_round_api_surveys__survey_id__round_patch"];
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}/round/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["close_api_surveys__survey_id__round_close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Again */
+        post: operations["again_api_surveys__survey_id__rounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Answer */
+        put: operations["answer_api_surveys__survey_id__answers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results */
+        get: operations["results_api_surveys__survey_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -85,6 +222,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgainIn */
+        AgainIn: {
+            /** Title */
+            title: string;
+            /** Items */
+            items: components["schemas"]["AgainItemIn"][];
+            /** Participants */
+            participants: number[];
+        };
+        /** AgainItemIn */
+        AgainItemIn: {
+            /** Item Id */
+            item_id: number | null;
+            /** Text */
+            text: string;
+        };
+        /** AnswerIn */
+        AnswerIn: {
+            /** Item Id */
+            item_id: number;
+            value: components["schemas"]["AnswerValue"];
+        };
+        /**
+         * AnswerValue
+         * @enum {string}
+         */
+        AnswerValue: "yes" | "maybe" | "no";
+        /** AnswersIn */
+        AnswersIn: {
+            /** Answers */
+            answers: components["schemas"]["AnswerIn"][];
+        };
         /** ConfigOut */
         ConfigOut: {
             /** Hub Public Url */
@@ -96,6 +265,30 @@ export interface components {
              * @enum {string}
              */
             default_language: "de" | "en";
+        };
+        /** CreatedOut */
+        CreatedOut: {
+            /** Id */
+            id: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HomeOut */
+        HomeOut: {
+            /** To Answer */
+            to_answer: components["schemas"]["ToAnswer"][];
+            /** Mine */
+            mine: components["schemas"]["Mine"][];
+        };
+        /** ItemTextIn */
+        ItemTextIn: {
+            /** Item Id */
+            item_id: number;
+            /** Text */
+            text: string;
         };
         /** MeOut */
         MeOut: {
@@ -116,22 +309,193 @@ export interface components {
             /** Outside */
             outside: boolean;
         };
+        /** Mine */
+        Mine: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Round */
+            round: number;
+            /** Open */
+            open: boolean;
+            /** Submitted */
+            submitted: number;
+            /** Total */
+            total: number;
+        };
+        /** ParticipantOut */
+        ParticipantOut: {
+            person: components["schemas"]["PersonOut"];
+            /** Active */
+            active: boolean;
+            /** Submitted */
+            submitted: boolean;
+            /** Needs Check */
+            needs_check: boolean;
+        };
         /**
          * PersonOut
-         * @description What a person picker needs of a person.
+         * @description What anyone may know of a person: never e-mail, role, theme or language (those are only in MeOut, for oneself).
          */
         PersonOut: {
             /** Id */
             id: number;
             /** Name */
             name: string;
-            role: components["schemas"]["UserRole"];
+            /** Color */
+            color: string | null;
+        };
+        /** ResultAnswer */
+        ResultAnswer: {
+            person: components["schemas"]["PersonOut"];
+            /** Item Id */
+            item_id: number;
+            value: components["schemas"]["AnswerValue"];
+            /** Old Wording */
+            old_wording: boolean;
+        };
+        /** ResultItem */
+        ResultItem: {
+            /** Item Id */
+            item_id: number;
+            /** Text */
+            text: string;
+        };
+        /** ResultsOut */
+        ResultsOut: {
+            /** Rounds */
+            rounds: components["schemas"]["RoundResult"][];
+        };
+        /** RoundEditIn */
+        RoundEditIn: {
+            /** Title */
+            title?: string | null;
+            /** Items */
+            items?: components["schemas"]["ItemTextIn"][] | null;
+            /**
+             * Add
+             * @default []
+             */
+            add: number[];
+            /**
+             * Remove
+             * @default []
+             */
+            remove: number[];
+        };
+        /** RoundItemOut */
+        RoundItemOut: {
+            /** Item Id */
+            item_id: number;
+            /** Text */
+            text: string;
+            /** Changed At */
+            changed_at: string | null;
+            /** Previous Text */
+            previous_text: string | null;
+            /** Changed Since My Submit */
+            changed_since_my_submit: boolean;
+        };
+        /** RoundResult */
+        RoundResult: {
+            /** Number */
+            number: number;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Closed At */
+            closed_at: string | null;
+            /** Submitted */
+            submitted: number;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["ResultItem"][];
+            /** Answers */
+            answers: components["schemas"]["ResultAnswer"][];
+        };
+        /** RoundView */
+        RoundView: {
+            /** Number */
+            number: number;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Closed At */
+            closed_at: string | null;
+            /** Items */
+            items: components["schemas"]["RoundItemOut"][];
+        };
+        /** SurveyIn */
+        SurveyIn: {
+            /** Title */
+            title: string;
+            /** Items */
+            items: string[];
+            /** Participants */
+            participants: number[];
+        };
+        /** SurveyView */
+        SurveyView: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            author: components["schemas"]["PersonOut"];
+            /** Is Author */
+            is_author: boolean;
+            /** Is Participant */
+            is_participant: boolean;
+            round: components["schemas"]["RoundView"];
+            /** My Answers */
+            my_answers: {
+                [key: string]: components["schemas"]["AnswerValue"];
+            } | null;
+            /** My Submitted At */
+            my_submitted_at: string | null;
+            /** Participants */
+            participants: components["schemas"]["ParticipantOut"][] | null;
+            /** Default Participants */
+            default_participants: number[] | null;
+        };
+        /** ToAnswer */
+        ToAnswer: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            author: components["schemas"]["PersonOut"];
+            /** Round */
+            round: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "submitted" | "check";
         };
         /**
          * UserRole
          * @enum {string}
          */
         UserRole: "PARENT" | "CHILD";
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
     };
     responses: never;
     parameters: never;
@@ -197,6 +561,286 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonOut"][];
+                };
+            };
+        };
+    };
+    home_api_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+        };
+    };
+    get_survey_api_surveys__survey_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_surveys__survey_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_surveys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_round_api_surveys__survey_id__round_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_api_surveys__survey_id__round_close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    again_api_surveys__survey_id__rounds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_surveys__survey_id__answers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    results_api_surveys__survey_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

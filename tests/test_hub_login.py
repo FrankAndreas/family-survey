@@ -132,8 +132,9 @@ def test_everyone_logged_in_lists_the_people(client):
     # The person picker: a child sees them too, without the removed ones
     add_person("Lena")
     found = client.get("/api/users", headers=login(client, "Lena")).json()
-    assert [(u["name"], u["role"]) for u in found] == [(ADMIN, "PARENT"), ("Lena", "CHILD")]
-    assert set(found[0]) == {"id", "name", "role"}
+    assert [u["name"] for u in found] == [ADMIN, "Lena"]
+    # The colour for the person's mark; no e-mail, role, theme or language of others
+    assert set(found[0]) == {"id", "name", "color"}
 
 
 def test_removed_person_hidden_and_back(client, family_hub):
