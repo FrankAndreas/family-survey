@@ -1,5 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { SurveyView } from './surveys';
 import { stubBrowser } from './browserStubs.test-helper';
 
 stubBrowser('en');
@@ -20,10 +21,16 @@ const failure = (data: unknown) =>
     });
 
 describe('submitAnswers', () => {
-    it('sends a list', async () => {
+    it('sends the list with the round and each changed_at', async () => {
         const put = vi.spyOn(api, 'put').mockResolvedValue({ data: {} });
-        await surveys.submitAnswers('abc', { 1: 'yes' });
-        expect(put).toHaveBeenCalledWith('/api/surveys/abc/answers', { answers: [{ item_id: 1, value: 'yes' }] });
+        const view = {
+            round: { number: 3, items: [{ item_id: 1, changed_at: '2026-12-01T10:00:00' }] },
+        } as unknown as SurveyView;
+        await surveys.submitAnswers('abc', view, { 1: 'yes' });
+        expect(put).toHaveBeenCalledWith('/api/surveys/abc/answers', {
+            round: 3,
+            answers: [{ item_id: 1, value: 'yes', changed_at: '2026-12-01T10:00:00' }],
+        });
     });
 });
 

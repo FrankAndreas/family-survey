@@ -29,6 +29,8 @@ export default function Answer() {
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const [closedNow, setClosedNow] = useState(false);
+    // Reworded or sent again while the page was open: shown above the entries
+    const [changedNotice, setChangedNotice] = useState(false);
 
     useEffect(() => {
         let current = true;
@@ -54,25 +56,26 @@ export default function Answer() {
     const dirty = Object.entries(answers).some(([item, value]) => saved[Number(item)] !== value);
 
     // In-app leaving (links, back button) asks via the router; closing the tab or reloading via the browser
-    const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
+    // Once it turned out to be closed nothing can be sent, so there is nothing to protect
+    const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !closedNow && currentLocation.pathname !== nextLocation.pathname);
     useEffect(() => {
         if (blocker.state !== 'blocked') return;
         if (window.confirm(t('answer.leave'))) blocker.proceed();
         else blocker.reset();
     }, [blocker, t]);
     useEffect(() => {
-        if (!dirty) return;
+        if (!dirty || closedNow) return;
         const ask = (event: BeforeUnloadEvent) => event.preventDefault();
         window.addEventListener('beforeunload', ask);
         return () => window.removeEventListener('beforeunload', ask);
-    }, [dirty]);
+    }, [dirty, closedNow]);
 
-    if (blocked) {
+    if (blocked || view?.round.closed_at) {
         return (
             <div className={`${PAGE} space-y-4`}>
                 <div className={`${CARD} space-y-2 text-center`}>
-                    <h1 className="text-xl font-bold">{t(blocked === 'closed' ? 'answer.closedTitle' : 'answer.gone')}</h1>
-                    {blocked === 'closed' && <p className="text-muted">{t('answer.closed')}</p>}
+                    <h1 className="text-xl font-bold">{t(blocked === 'gone' ? 'answer.gone' : 'answer.closedTitle')}</h1>
+                    {blocked !== 'gone' && <p className="text-muted">{t('answer.closed')}</p>}
                     <Link to="/" className={BUTTON}>
                         {t('answer.backHome')}
                     </Link>
@@ -95,14 +98,34 @@ export default function Answer() {
     const complete = items.every((item) => answers[item.item_id]);
     const anyChanged = items.some((item) => item.changed_since_my_submit);
 
+    // The survey changed under the page: show it as it is now, keep what the person chose for entries that still exist
+    async function reload() {
+        try {
+            const fresh = await getSurvey(view!.id);
+            const kept = Object.fromEntries(fresh.round.items.filter((i) => answers[i.item_id]).map((i) => [i.item_id, answers[i.item_id]]));
+            setView(fresh);
+            setAnswers(kept);
+            setChangedNotice(true);
+        } catch (e) {
+            const why = blockedBy(e);
+            if (why) setBlocked(why);
+            else setError(errorMessage(e));
+        }
+    }
+
     async function send() {
         setSending(true);
         setError(null);
         try {
-            const updated = await submitAnswers(view!.id, answers);
+            const updated = await submitAnswers(view!.id, view!, answers);
             setView(updated);
             setAnswers(savedAnswers(updated));
+            setChangedNotice(false);
         } catch (e) {
+            if (errorCode(e) === 'survey_changed') {
+                await reload();
+                return;
+            }
             const why = blockedBy(e);
             if (why === 'gone') setBlocked('gone');
             // Closed meanwhile: the choices stay on screen (nothing is lost), but a new submit can't succeed
@@ -126,7 +149,12 @@ export default function Answer() {
                     {t('answer.results')}
                 </Link>
             )}
-            {view.my_submitted_at && !dirty && !anyChanged && !error && (
+            {changedNotice && (
+                <p role="alert" className="rounded-lg border border-warning/30 bg-warning/15 p-3 text-sm">
+                    {t('answer.surveyChanged')}
+                </p>
+            )}
+            {view.my_submitted_at && !dirty && !anyChanged && !error && !changedNotice && (
                 <p role="status" className="rounded-lg border border-success/30 bg-success/15 p-3 text-sm">
                     {t('answer.submitted', { name: view.author.name })}
                 </p>

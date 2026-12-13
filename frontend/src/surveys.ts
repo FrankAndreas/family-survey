@@ -26,13 +26,21 @@ export const deleteSurvey = async (id: string) => {
 export const getResults = async (id: string) => (await api.get<ResultsOut>(`/api/surveys/${id}/results`)).data;
 export const getPeople = async () => (await api.get<PersonOut[]>('/api/users')).data;
 
-// The pages hold answers by item id; the backend wants a list
-export const submitAnswers = async (id: string, answers: Record<number, AnswerValue>) =>
-    (
+// The pages hold answers by item id; the backend wants a list. `view` is the survey as the page showed it: its round
+// and each entry's changed_at tell the backend which wording the person answered, so a stale page is refused.
+export const submitAnswers = async (id: string, view: SurveyView, answers: Record<number, AnswerValue>) => {
+    const changedAt = new Map(view.round.items.map((item) => [item.item_id, item.changed_at]));
+    return (
         await api.put<SurveyView>(`/api/surveys/${id}/answers`, {
-            answers: Object.entries(answers).map(([item_id, value]) => ({ item_id: Number(item_id), value })),
+            round: view.round.number,
+            answers: Object.entries(answers).map(([item_id, value]) => ({
+                item_id: Number(item_id),
+                value,
+                changed_at: changedAt.get(Number(item_id)) ?? null,
+            })),
         })
     ).data;
+};
 
 // The code of a backend error, whether it came alone ({detail: "x"}) or with values ({detail: {code: "x"}})
 export function errorCode(e: unknown): string | null {

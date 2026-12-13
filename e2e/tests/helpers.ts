@@ -130,8 +130,14 @@ export async function startSurvey(
 
 // Everything answered "yes" and submitted, through the API
 export async function answerAll(request: APIRequestContext, person: Person, id: string, value = 'yes'): Promise<void> {
-    const view = await call<{ round: { items: { item_id: number }[] } }>(request, person, 'GET', `/surveys/${id}`);
-    await call(request, person, 'PUT', `/surveys/${id}/answers`, { answers: view.round.items.map(i => ({ item_id: i.item_id, value })) });
+    const view = await call<{ round: { number: number; items: { item_id: number; changed_at: string | null }[] } }>(
+        request, person, 'GET', `/surveys/${id}`,
+    );
+    // The round and changed_at the page would send: the backend refuses answers made from an out-of-date view
+    await call(request, person, 'PUT', `/surveys/${id}/answers`, {
+        round: view.round.number,
+        answers: view.round.items.map(i => ({ item_id: i.item_id, value, changed_at: i.changed_at })),
+    });
 }
 
 // The person's theme in the answer the page sees (the hub holds the real one; only what the page gets is changed)
