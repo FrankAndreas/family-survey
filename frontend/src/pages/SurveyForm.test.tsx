@@ -5,6 +5,8 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as surveys from '../surveys';
+import * as surveySchema from '../surveySchema';
+import { sampleSchema } from '../surveySchema.test-helper';
 import { failure } from './Answer.test-helper';
 import SurveyForm from './SurveyForm';
 import { againBody, closed, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
@@ -17,6 +19,15 @@ vi.mock('../surveys', async (original) => ({
     editRound: vi.fn(),
     sendAgain: vi.fn(),
 }));
+vi.mock('../surveySchema', async (original) => ({
+    ...(await original<typeof import('../surveySchema')>()),
+    loadSchema: vi.fn(),
+}));
+const loadSchema = vi.mocked(surveySchema.loadSchema);
+const loaded = () => {
+    const schema = sampleSchema();
+    return { schema, text: JSON.stringify(schema), limits: surveySchema.limitsOf(schema) };
+};
 const getSurvey = vi.mocked(surveys.getSurvey);
 const createSurvey = vi.mocked(surveys.createSurvey);
 const editRound = vi.mocked(surveys.editRound);
@@ -26,6 +37,7 @@ beforeAll(() => i18n.changeLanguage('de'));
 beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(surveys.getPeople).mockResolvedValue(people);
+    loadSchema.mockResolvedValue(loaded());
 });
 
 function show(path: string) {
@@ -167,5 +179,25 @@ describe('someone who is not the author', () => {
         getSurvey.mockResolvedValue(path.endsWith('edit') ? participantOnly(open) : participantOnly(closed));
         const router = show(path);
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1'));
+    });
+});
+
+describe('the limits come from the served schema', () => {
+    it('Save waits while the schema loads', async () => {
+        loadSchema.mockReturnValue(new Promise(() => {}));
+        show('/new');
+        await screen.findByRole('button', { name: /Admin/ });
+        expect(screen.getByRole('button', { name: 'Umfrage starten' })).toBeDisabled();
+    });
+
+    it('a failed load shows an error and a retry that loads again', async () => {
+        loadSchema.mockRejectedValueOnce(new Error('down'));
+        const user = userEvent.setup();
+        show('/new');
+        const retry = await screen.findByRole('button', { name: 'Nochmals versuchen' });
+        expect(screen.getByRole('button', { name: 'Umfrage starten' })).toBeDisabled();
+        await user.click(retry);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Umfrage starten' })).toBeEnabled());
+        expect(loadSchema).toHaveBeenCalledTimes(2);
     });
 });

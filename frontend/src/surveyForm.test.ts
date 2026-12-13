@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answeredCount, initialState, toBody, validate, type FormState } from './surveyForm';
 import type { SurveyView } from './surveys';
+import { LIMITS } from './surveySchema.test-helper';
 
 const person = (id: number, name: string) => ({ id, name, color: '#38bdf8' });
 const participant = (id: number, name: string, submitted: boolean, active = true) => ({
@@ -73,30 +74,35 @@ describe('initialState', () => {
 });
 
 describe('validate', () => {
-    it('accepts a good form', () => expect(validate(valid)).toEqual([]));
+    it('accepts a good form', () => expect(validate(valid, LIMITS)).toEqual([]));
     it('flags an empty or too long title', () => {
-        expect(validate({ ...valid, title: '  ' })).toEqual(['title_empty']);
-        expect(validate({ ...valid, title: 'x'.repeat(121) })).toEqual(['title_too_long']);
-        expect(validate({ ...valid, title: 'x'.repeat(120) })).toEqual([]);
+        expect(validate({ ...valid, title: '  ' }, LIMITS)).toEqual(['title_empty']);
+        expect(validate({ ...valid, title: 'x'.repeat(121) }, LIMITS)).toEqual(['title_too_long']);
+        expect(validate({ ...valid, title: 'x'.repeat(120) }, LIMITS)).toEqual([]);
     });
     it('flags empty items and no items', () => {
-        expect(validate(withItems(['Meer', '  ']))).toEqual(['item_empty']);
-        expect(validate(withItems([]))).toEqual(['items_missing']);
+        expect(validate(withItems(['Meer', '  ']), LIMITS)).toEqual(['item_empty']);
+        expect(validate(withItems([]), LIMITS)).toEqual(['items_missing']);
     });
     it('flags duplicates, ignoring case and surrounding space', () => {
-        expect(validate(withItems(['Meer', ' meer ']))).toEqual(['items_duplicate']);
+        expect(validate(withItems(['Meer', ' meer ']), LIMITS)).toEqual(['items_duplicate']);
     });
     it('counts code points, like the backend', () => {
-        expect(validate(withItems(['😀'.repeat(200)]))).toEqual([]);
-        expect(validate(withItems(['😀'.repeat(201)]))).toEqual(['item_too_long']);
+        expect(validate(withItems(['😀'.repeat(200)]), LIMITS)).toEqual([]);
+        expect(validate(withItems(['😀'.repeat(201)]), LIMITS)).toEqual(['item_too_long']);
     });
     it('flags 31 items, allows 30', () => {
         const many = (n: number) => withItems(Array.from({ length: n }, (_, i) => `Punkt ${i}`));
-        expect(validate(many(30))).toEqual([]);
-        expect(validate(many(31))).toEqual(['too_many_items']);
+        expect(validate(many(30), LIMITS)).toEqual([]);
+        expect(validate(many(31), LIMITS)).toEqual(['too_many_items']);
+    });
+    it('takes its limits from the schema, not its own copy', () => {
+        const three = { ...LIMITS, maxItems: 3 };
+        expect(validate(withItems(['a', 'b', 'c']), three)).toEqual([]);
+        expect(validate(withItems(['a', 'b', 'c', 'd']), three)).toEqual(['too_many_items']);
     });
     it('flags no participants', () => {
-        expect(validate({ ...valid, participants: [] })).toEqual(['participants_missing']);
+        expect(validate({ ...valid, participants: [] }, LIMITS)).toEqual(['participants_missing']);
     });
 });
 

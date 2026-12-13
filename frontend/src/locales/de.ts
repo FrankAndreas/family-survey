@@ -51,6 +51,8 @@ const de = {
     },
     form: {
         newTitle: 'Neue Umfrage',
+        schemaFailed: 'Die Regeln für Umfragen konnten nicht geladen werden.',
+        retry: 'Nochmals versuchen',
         editTitle: 'Offene Runde bearbeiten',
         againTitle: 'Nochmals senden',
         title: 'Titel',

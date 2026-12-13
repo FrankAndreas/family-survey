@@ -1,14 +1,10 @@
+import type { Limits } from './surveySchema';
 import type { AgainIn, RoundEditIn, SurveyIn, SurveyView } from './surveys';
 
 export type Mode = 'new' | 'edit' | 'again';
 // key: for React, stable while editing; itemId: null for an item that is new
 export type FormItem = { key: string; itemId: number | null; text: string };
 export type FormState = { title: string; items: FormItem[]; participants: number[] };
-
-// Same limits as the backend (code points, texts trimmed)
-export const MAX_TITLE = 120;
-export const MAX_ITEM = 200;
-export const MAX_ITEMS = 30;
 
 let counter = 0;
 export const newKey = () => `item-${++counter}`;
@@ -36,17 +32,18 @@ export type FormError =
     | 'items_duplicate'
     | 'participants_missing';
 
-// Error codes, the names the backend uses; each at most once
-export function validate(state: FormState): FormError[] {
+// Error codes, the names the backend uses; each at most once. The limits come from the served schema (surveySchema),
+// counted in code points with the texts trimmed, as the backend counts
+export function validate(state: FormState, limits: Limits): FormError[] {
     const found = new Set<FormError>();
     const title = state.title.trim();
     if (!title) found.add('title_empty');
-    else if (size(title) > MAX_TITLE) found.add('title_too_long');
+    else if (size(title) > limits.maxTitle) found.add('title_too_long');
     const texts = state.items.map((item) => item.text.trim());
-    if (texts.length === 0) found.add('items_missing');
-    if (texts.length > MAX_ITEMS) found.add('too_many_items');
+    if (texts.length < limits.minItems) found.add('items_missing');
+    if (texts.length > limits.maxItems) found.add('too_many_items');
     if (texts.some((text) => !text)) found.add('item_empty');
-    if (texts.some((text) => size(text) > MAX_ITEM)) found.add('item_too_long');
+    if (texts.some((text) => size(text) > limits.maxItem)) found.add('item_too_long');
     if (new Set(texts.map((text) => text.toLowerCase())).size !== texts.length) found.add('items_duplicate');
     if (state.participants.length === 0) found.add('participants_missing');
     return [...found];
