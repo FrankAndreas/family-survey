@@ -139,9 +139,13 @@ class AnswerIn(BaseModel):
     item_id: int
     # The enum, so a wrong value is a 422 and never reaches the rules
     value: AnswerValue
+    # The entry's changed_at as the page showed it: a reworded entry means the person has not seen the new wording
+    changed_at: datetime | None
 
 
 class AnswersIn(BaseModel):
+    # The round the page showed
+    round: int
     answers: list[AnswerIn]
 
 

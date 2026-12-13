@@ -532,12 +532,25 @@
           },
           "value": {
             "$ref": "#/components/schemas/AnswerValue"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
           }
         },
         "type": "object",
         "required": [
           "item_id",
-          "value"
+          "value",
+          "changed_at"
         ],
         "title": "AnswerIn"
       },
@@ -552,6 +565,10 @@
       },
       "AnswersIn": {
         "properties": {
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
           "answers": {
             "items": {
               "$ref": "#/components/schemas/AnswerIn"
@@ -562,6 +579,7 @@
         },
         "type": "object",
         "required": [
+          "round",
           "answers"
         ],
         "title": "AnswersIn"

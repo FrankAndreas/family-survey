@@ -243,6 +243,8 @@ export interface components {
             /** Item Id */
             item_id: number;
             value: components["schemas"]["AnswerValue"];
+            /** Changed At */
+            changed_at: string | null;
         };
         /**
          * AnswerValue
@@ -251,6 +253,8 @@ export interface components {
         AnswerValue: "yes" | "maybe" | "no";
         /** AnswersIn */
         AnswersIn: {
+            /** Round */
+            round: number;
             /** Answers */
             answers: components["schemas"]["AnswerIn"][];
         };

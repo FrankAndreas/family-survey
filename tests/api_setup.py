@@ -27,12 +27,18 @@ class World:
     def view(self, who, sid):
         return self.call(who, "GET", f"/api/surveys/{sid}")
 
+    def answers_body(self, who, sid, value="yes", items=None):
+        """What the page would send: the round and each entry's changed_at as `who` sees them now (or as `items`)."""
+        rnd = self.view(who, sid).json()["round"]
+        return {
+            "round": rnd["number"],
+            "answers": [
+                {"item_id": i["item_id"], "value": value, "changed_at": i["changed_at"]} for i in (items or rnd["items"])
+            ],
+        }
+
     def answer(self, who, sid, value="yes"):
-        items = self.view(who, sid).json()["round"]["items"]
-        return self.call(
-            who, "PUT", f"/api/surveys/{sid}/answers",
-            json={"answers": [{"item_id": i["item_id"], "value": value} for i in items]},
-        )
+        return self.call(who, "PUT", f"/api/surveys/{sid}/answers", json=self.answers_body(who, sid, value))
 
     def home(self, who):
         return self.call(who, "GET", "/api/home").json()

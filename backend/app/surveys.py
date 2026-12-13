@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -174,11 +175,35 @@ def send_again(db: Session, survey: Survey, title: str, items: list[ItemText], p
     return rnd
 
 
-def submit(db: Session, survey: Survey, person: User, answers: dict[int, AnswerValue]) -> Submission:
+def _naive_utc(at: datetime | None) -> datetime | None:
+    """The form the database holds, whether the page sent a zone or not."""
+    if at is not None and at.tzinfo is not None:
+        return at.astimezone(timezone.utc).replace(tzinfo=None)
+    return at
+
+
+def submit(
+    db: Session,
+    survey: Survey,
+    person: User,
+    answers: dict[int, AnswerValue],
+    *,
+    seen_round: int | None = None,
+    seen_changed_at: dict[int, datetime | None] | None = None,
+) -> Submission:
+    """seen_*: what the person's page showed (the round and each entry's changed_at). A submit from a page that is out
+    of date is refused, so an answer is never stored against wording the person did not see. None: not checked."""
     rnd = _open_round(survey)
     # A second guard: who may see the survey is decided by the caller
     if person.id not in {p.user_id for p in rnd.participants}:
         raise NotFound("not_found")
+    if seen_round is not None and seen_round != rnd.number:
+        raise Conflict("survey_changed")
+    if seen_changed_at is not None:
+        current = {ri.item_id: ri.changed_at for ri in rnd.items}
+        # Entries the page doesn't know are left to the completeness check below
+        if any(item_id in current and _naive_utc(at) != current[item_id] for item_id, at in seen_changed_at.items()):
+            raise Conflict("survey_changed")
     if set(answers) != {ri.item_id for ri in rnd.items}:
         raise Conflict("answers_incomplete")
     db.query(Answer).filter_by(round_id=rnd.id, user_id=person.id).delete()
