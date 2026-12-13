@@ -35,3 +35,9 @@ def test_constraints_are_named(tmp_path):
     for table in models.Base.metadata.sorted_tables:
         for unique in inspector.get_unique_constraints(table.name):
             assert unique["name"], table.name
+
+
+def test_one_open_round_index_is_partial(tmp_path):
+    with _migrated(tmp_path).connect() as conn:
+        sql = conn.exec_driver_sql("SELECT sql FROM sqlite_master WHERE name = 'ix_one_open_round'").scalar()
+    assert "closed_at IS NULL" in sql

@@ -1,6 +1,19 @@
 import enum
+import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, Integer, String
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.orm import relationship
 
 from .database import Base
 from .timeutil import utcnow
@@ -36,3 +49,93 @@ class User(Base):
     @property
     def is_parent(self) -> bool:
         return self.role == UserRole.PARENT
+
+
+class AnswerValue(str, enum.Enum):
+    YES = "yes"
+    MAYBE = "maybe"
+    NO = "no"
+
+
+def _new_id() -> str:
+    return str(uuid.uuid4())
+
+
+class Survey(Base):
+    __tablename__ = "surveys"
+
+    # A uuid, not a counter: a survey's URL doesn't tell how many there are or let anyone count through them
+    id = Column(String(36), primary_key=True, default=_new_id)
+    author_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    title = Column(String(120), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    author = relationship("User")
+    items = relationship("Item", cascade="all, delete-orphan", passive_deletes=True)
+    rounds = relationship("Round", order_by="Round.number", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class Item(Base):
+    """An entry's identity across rounds; its wording lives in RoundItem, so each round keeps its own."""
+
+    __tablename__ = "items"
+
+    id = Column(Integer, primary_key=True)
+    survey_id = Column(String(36), ForeignKey("surveys.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
+class Round(Base):
+    __tablename__ = "rounds"
+    __table_args__ = (
+        UniqueConstraint("survey_id", "number", name="uq_rounds_survey_id_number"),
+        # The database, not the code, guarantees one open round per survey (two requests may race)
+        Index("ix_one_open_round", "survey_id", unique=True, sqlite_where=text("closed_at IS NULL")),
+    )
+
+    id = Column(Integer, primary_key=True)
+    survey_id = Column(String(36), ForeignKey("surveys.id", ondelete="CASCADE"), nullable=False)
+    number = Column(Integer, nullable=False)
+    opened_at = Column(DateTime, default=utcnow, nullable=False)
+    # None: the round is open
+    closed_at = Column(DateTime)
+
+    items = relationship("RoundItem", order_by="RoundItem.position", cascade="all, delete-orphan", passive_deletes=True)
+    participants = relationship("RoundParticipant", cascade="all, delete-orphan", passive_deletes=True)
+    submissions = relationship("Submission", cascade="all, delete-orphan", passive_deletes=True)
+    answers = relationship("Answer", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class RoundItem(Base):
+    __tablename__ = "round_items"
+
+    round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
+    item_id = Column(Integer, ForeignKey("items.id", ondelete="CASCADE"), primary_key=True)
+    position = Column(Integer, nullable=False)
+    text = Column(String(200), nullable=False)
+    # Set when the wording was changed in this round, with the wording before
+    changed_at = Column(DateTime)
+    previous_text = Column(String(200))
+
+
+class RoundParticipant(Base):
+    __tablename__ = "round_participants"
+
+    round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+
+
+class Submission(Base):
+    __tablename__ = "submissions"
+
+    round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    submitted_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class Answer(Base):
+    __tablename__ = "answers"
+
+    round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
+    item_id = Column(Integer, ForeignKey("items.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    value = Column(Enum(AnswerValue, values_callable=lambda e: [m.value for m in e]), nullable=False)
