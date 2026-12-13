@@ -2,13 +2,31 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import timeutil
-from .errors import Conflict, NotFound, Refused
-from .limits import MAX_ITEM, MAX_ITEMS, MAX_TITLE
-from .models import Answer, AnswerValue, Item, Round, RoundItem, RoundParticipant, Submission, Survey, User
+from . import pictures, timeutil, visibility
+from .errors import Conflict, NotFound, Refused, Unprocessable
+from .limits import MAX_ITEM, MAX_ITEMS, MAX_PAIRS, MAX_QUESTION, MAX_TITLE
+from .models import (
+    Answer,
+    AnswerValue,
+    Item,
+    Picture,
+    Round,
+    RoundItem,
+    RoundParticipant,
+    Submission,
+    Survey,
+    SurveyKind,
+    User,
+)
 
+# The answers each kind of survey takes
+VALUES = {
+    SurveyKind.YES_NO: {AnswerValue.YES, AnswerValue.MAYBE, AnswerValue.NO},
+    SurveyKind.PICTURES: {AnswerValue.A, AnswerValue.B},
+}
 
 
 @dataclass
@@ -16,6 +34,18 @@ class ItemText:
     # None: a new entry; otherwise the entry of this survey whose wording this is
     item_id: int | None
     text: str
+
+
+@dataclass
+class Pair:
+    """A pair of a picture survey: two of the author's pictures (ids) with the labels shown under them."""
+
+    # None: a new pair; otherwise the pair of this survey it continues (send again)
+    item_id: int | None
+    picture_a: str
+    picture_b: str
+    label_a: str
+    label_b: str
 
 
 # The functions flush but never commit: the route owns the transaction, so a refusal leaves nothing behind.
@@ -46,6 +76,68 @@ def _clean(title: str | None, texts: list[str] | None) -> tuple[str | None, list
     return title, texts
 
 
+def _clean_question(question: str) -> str:
+    question = question.strip()
+    if not question:
+        raise Refused("question_empty")
+    if len(question) > MAX_QUESTION:
+        raise Refused("question_too_long", max=MAX_QUESTION)
+    return question
+
+
+def _own_picture(db: Session, author: User, picture_id: str) -> str:
+    """The id of one of the author's pictures; anyone else's, a missing or a malformed id is unknown."""
+    try:
+        picture = db.get(Picture, visibility.parse_id(picture_id))
+    except NotFound:
+        picture = None
+    if picture is None or picture.owner_id != author.id:
+        raise Refused("unknown_picture")
+    return picture.id
+
+
+def _clean_pairs(db: Session, author: User, question: str | None, pairs: list[Pair]) -> tuple[str, list[Pair]]:
+    """The one place that trims and checks a picture survey's question and pairs (create and send again), beside
+    _clean. Labels may repeat across pairs; the same two pictures may not, in either order."""
+    question = _clean_question(question or "")
+    if not pairs:
+        raise Refused("pairs_missing")
+    if len(pairs) > MAX_PAIRS:
+        raise Refused("too_many_pairs", max=MAX_PAIRS)
+    cleaned, seen = [], set()
+    for pair in pairs:
+        if not pair.picture_a.strip() or not pair.picture_b.strip():
+            raise Refused("pair_incomplete")
+        label_a, label_b = pictures.clean_label(pair.label_a), pictures.clean_label(pair.label_b)
+        a, b = _own_picture(db, author, pair.picture_a), _own_picture(db, author, pair.picture_b)
+        if a == b:
+            raise Refused("pair_same_picture")
+        key = frozenset((a, b))
+        if key in seen:
+            raise Refused("pairs_duplicate")
+        seen.add(key)
+        cleaned.append(Pair(pair.item_id, a, b, label_a, label_b))
+    return question, cleaned
+
+
+def summary(label_a: str, label_b: str) -> str:
+    """A pair's text for lists and the "please check" mark: "Strand / Berge", "" when it has no labels (the page
+    shows those by position)."""
+    return f"{label_a} / {label_b}" if label_a or label_b else ""
+
+
+def _pair_item(item_id: int, position: int, pair: Pair) -> RoundItem:
+    return RoundItem(
+        item_id=item_id,
+        position=position,
+        text=summary(pair.label_a, pair.label_b),
+        picture_a_id=pair.picture_a,
+        picture_b_id=pair.picture_b,
+        label_a=pair.label_a,
+        label_b=pair.label_b,
+    )
+
+
 def _people(db: Session, ids: Sequence[int]) -> list[User]:
     """Active users for these ids, in the order given, without repeats."""
     users = []
@@ -68,22 +160,47 @@ def _open_round(survey: Survey) -> Round:
     return rnd
 
 
-def create_survey(db: Session, author: User, title: str, items: list[str], participant_ids: list[int]) -> Survey:
-    title, items = _clean(title, items)
+def _new_item(db: Session, survey: Survey) -> int:
+    item = Item(survey_id=survey.id)
+    db.add(item)
+    db.flush()
+    return item.id
+
+
+def create_survey(
+    db: Session,
+    author: User,
+    title: str,
+    items: list[str],
+    participant_ids: list[int],
+    *,
+    kind: str = "yes_no",
+    question: str | None = None,
+    pairs: list[Pair] | None = None,
+) -> Survey:
+    """items for a yes/no survey, question and pairs for a picture survey; the other kind's are ignored."""
+    kind = SurveyKind(kind)
+    if kind == SurveyKind.PICTURES:
+        title, _ = _clean(title, None)
+        question, pairs = _clean_pairs(db, author, question, pairs or [])
+    else:
+        title, items = _clean(title, items)
+        question = None
     if not participant_ids:
         raise Refused("participants_missing")
     people = _people(db, participant_ids)
     now = timeutil.utcnow()
-    survey = Survey(author_id=author.id, title=title, created_at=now)
+    survey = Survey(author_id=author.id, title=title, kind=kind, question=question, created_at=now)
     rnd = Round(number=1, opened_at=now)
     survey.rounds.append(rnd)
     db.add(survey)
     db.flush()
-    for position, text in enumerate(items):
-        item = Item(survey_id=survey.id)
-        db.add(item)
-        db.flush()
-        rnd.items.append(RoundItem(item_id=item.id, position=position, text=text))
+    if kind == SurveyKind.PICTURES:
+        for position, pair in enumerate(pairs):
+            rnd.items.append(_pair_item(_new_item(db, survey), position, pair))
+    else:
+        for position, text in enumerate(items):
+            rnd.items.append(RoundItem(item_id=_new_item(db, survey), position=position, text=text))
     rnd.participants.extend(RoundParticipant(user_id=p.id) for p in people)
     db.flush()
     return survey
@@ -97,11 +214,39 @@ def edit_open_round(
     items: list[ItemText] | None = None,
     add_ids: Sequence[int] = (),
     remove_ids: Sequence[int] = (),
+    question: str | None = None,
+    labels: dict[int, tuple[str, str]] | None = None,
 ) -> Round:
+    """items: a yes/no survey's wording; question and labels (by item id): a picture survey's. None: unchanged."""
     rnd = _open_round(survey)
+    is_pictures = survey.kind == SurveyKind.PICTURES
+    if is_pictures and items is not None:
+        # A pair's text is made from its labels; its pictures stay as they are until the next round
+        raise Conflict("pictures_fixed_while_open")
     title, texts = _clean(title, None if items is None else [i.text for i in items])
+    if is_pictures and question is not None:
+        question = _clean_question(question)
+    if is_pictures and labels is not None:
+        labels = {
+            item_id: (pictures.clean_label(a), pictures.clean_label(b)) for item_id, (a, b) in labels.items()
+        }
+        if set(labels) != {ri.item_id for ri in rnd.items}:
+            raise Conflict("pictures_fixed_while_open")
     if title is not None:
         survey.title = title
+    if is_pictures and question is not None:
+        # Not a rewording: the question's wording rarely changes what people pick
+        survey.question = question
+    if is_pictures and labels is not None:
+        now = timeutil.utcnow()
+        for ri in rnd.items:
+            ri.label_a, ri.label_b = labels[ri.item_id]
+            text = summary(ri.label_a, ri.label_b)
+            if text != ri.text:
+                # As for rewording: those who answered are asked to check
+                ri.previous_text = ri.text
+                ri.changed_at = now
+                ri.text = text
     if items is not None:
         # Answers hang on the entries: which ones are asked can only change with the next round
         by_id = {ri.item_id: ri for ri in rnd.items}
@@ -142,32 +287,65 @@ def close_round(db: Session, survey: Survey) -> Round:
     return rnd
 
 
-def send_again(db: Session, survey: Survey, title: str, items: list[ItemText], participant_ids: list[int]) -> Round:
+def _last_pictures(survey: Survey) -> dict[int, tuple[str, str]]:
+    """Each pair's two pictures (A, B) in the last round it was in."""
+    out = {}
+    for rnd in survey.rounds:
+        for ri in rnd.items:
+            out[ri.item_id] = (ri.picture_a_id, ri.picture_b_id)
+    return out
+
+
+def send_again(
+    db: Session,
+    survey: Survey,
+    title: str,
+    items: list[ItemText],
+    participant_ids: list[int],
+    *,
+    question: str | None = None,
+    pairs: list[Pair] | None = None,
+) -> Round:
+    """items for a yes/no survey, question and pairs for a picture survey. A pair keeps its item (its row in the
+    comparison) only while its two pictures stay the same, A and B in place; otherwise it starts a new one."""
     last = current_round(survey)
     if last.closed_at is None:
         raise Conflict("round_open")
-    title, texts = _clean(title, [i.text for i in items])
+    is_pictures = survey.kind == SurveyKind.PICTURES
+    if is_pictures:
+        title, _ = _clean(title, None)
+        question, pairs = _clean_pairs(db, survey.author, question, pairs or [])
+        entries = pairs
+    else:
+        title, texts = _clean(title, [i.text for i in items])
+        entries = items
     if not participant_ids:
         raise Refused("participants_missing")
     people = _people(db, participant_ids)
     known = {i.id for i in db.query(Item).filter(Item.survey_id == survey.id)}
-    given = [i.item_id for i in items if i.item_id is not None]
+    given = [e.item_id for e in entries if e.item_id is not None]
     if any(i not in known for i in given):
         raise Refused("unknown_item")
     if len(set(given)) != len(given):
         raise Refused("items_duplicate")
     survey.title = title
+    if is_pictures:
+        survey.question = question
+        before = _last_pictures(survey)
     rnd = Round(number=last.number + 1, opened_at=timeutil.utcnow())
     survey.rounds.append(rnd)
     db.flush()
-    for position, (text, entry) in enumerate(zip(texts, items)):
+    for position, entry in enumerate(entries):
         item_id = entry.item_id
+        if is_pictures and item_id is not None and before.get(item_id) != (entry.picture_a, entry.picture_b):
+            # Another picture (or A and B swapped): a new pair, so each row always compares the same two pictures
+            item_id = None
         if item_id is None:
-            item = Item(survey_id=survey.id)
-            db.add(item)
-            db.flush()
-            item_id = item.id
-        rnd.items.append(RoundItem(item_id=item_id, position=position, text=text))
+            item_id = _new_item(db, survey)
+        if is_pictures:
+            rnd.items.append(_pair_item(item_id, position, entry))
+        else:
+            rnd.items.append(RoundItem(item_id=item_id, position=position, text=texts[position]))
     rnd.participants.extend(RoundParticipant(user_id=p.id) for p in people)
     db.flush()
     return rnd
@@ -202,6 +380,9 @@ def submit(
         # Entries the page doesn't know are left to the completeness check below
         if any(item_id in current and _naive_utc(at) != current[item_id] for item_id, at in seen_changed_at.items()):
             raise Conflict("survey_changed")
+    if any(AnswerValue(v) not in VALUES[survey.kind] for v in answers.values()):
+        # a/b on a yes/no survey or yes/maybe/no on a picture survey
+        raise Unprocessable("answer_wrong_kind")
     if set(answers) != {ri.item_id for ri in rnd.items}:
         raise Conflict("answers_incomplete")
     db.query(Answer).filter_by(round_id=rnd.id, user_id=person.id).delete()
@@ -233,6 +414,43 @@ def old_wording(rnd: Round, user_id: int, item_id: int) -> bool:
     return at is not None and any(
         ri.item_id == item_id and ri.changed_at is not None and ri.changed_at > at for ri in rnd.items
     )
+
+
+def _pictures_of(db: Session, survey_id: str) -> set[str]:
+    """The pictures the survey's pairs use, in any round."""
+    rows = db.execute(
+        select(RoundItem.picture_a_id, RoundItem.picture_b_id)
+        .join(Round, Round.id == RoundItem.round_id)
+        .where(Round.survey_id == survey_id)
+    )
+    return {pid for row in rows for pid in row if pid is not None}
+
+
+def only_here_pictures(db: Session, survey: Survey) -> int:
+    """How many of the survey's pictures no other survey uses (in any round): those `delete` would remove."""
+    count = 0
+    for pid in _pictures_of(db, survey.id):
+        elsewhere = db.scalar(
+            select(RoundItem.round_id)
+            .join(Round, Round.id == RoundItem.round_id)
+            .where(Round.survey_id != survey.id, or_(RoundItem.picture_a_id == pid, RoundItem.picture_b_id == pid))
+            .limit(1)
+        )
+        count += elsewhere is None
+    return count
+
+
+def delete(db: Session, survey: Survey, *, with_pictures: bool = False) -> None:
+    """The survey with its rounds; with_pictures: also its pictures that no other survey uses, in the same
+    transaction. Without it every picture stays in the collection."""
+    former = _pictures_of(db, survey.id) if with_pictures else set()
+    db.delete(survey)
+    db.flush()
+    for pid in former:
+        picture = db.get(Picture, pid)
+        if picture is not None and pictures.uses(db, picture) == 0:
+            db.delete(picture)
+    db.flush()
 
 
 def default_participants(survey: Survey) -> list[User]:

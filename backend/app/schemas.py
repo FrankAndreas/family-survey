@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .limits import MAX_ITEM, MAX_ITEMS, MAX_TITLE, MIN_ITEMS
 
-from .models import AnswerValue, UserRole
+from .models import AnswerValue, SurveyKind, UserRole
 
 Language = Literal["de", "en"]
 
@@ -78,9 +78,15 @@ class HomeOut(BaseModel):
 
 class RoundItemOut(BaseModel):
     item_id: int
+    # A pair's text: its labels "A / B", "" when it has none
     text: str
     changed_at: datetime | None
     previous_text: str | None
+    # Picture surveys: the pair's pictures (ids) and labels; None for yes/no entries
+    picture_a: str | None
+    picture_b: str | None
+    label_a: str | None
+    label_b: str | None
     # Only meaningful for the viewer as participant: the entry was reworded after they answered
     changed_since_my_submit: bool
 
@@ -103,6 +109,9 @@ class ParticipantOut(BaseModel):
 class SurveyView(BaseModel):
     id: str
     title: str
+    kind: SurveyKind
+    # Picture surveys only
+    question: str | None
     author: PersonOut
     is_author: bool
     is_participant: bool
@@ -112,11 +121,26 @@ class SurveyView(BaseModel):
     # Author only: None for everyone else
     participants: list[ParticipantOut] | None
     default_participants: list[int] | None
+    # Author only (None for everyone else): how many of the survey's pictures no other survey uses
+    only_here_pictures: int | None
+
+
+class PairIn(BaseModel):
+    # Ids of pictures in the author's collection
+    picture_a: str
+    picture_b: str
+    label_a: str = ""
+    label_b: str = ""
 
 
 class SurveyIn(BaseModel):
     title: str
-    items: list[str]
+    kind: SurveyKind = SurveyKind.YES_NO
+    # yes_no: the entries
+    items: list[str] = []
+    # pictures: the question and the pairs
+    question: str | None = None
+    pairs: list[PairIn] = []
     participants: list[int]
 
 
@@ -158,9 +182,19 @@ class ItemTextIn(BaseModel):
     text: str
 
 
+class PairLabelsIn(BaseModel):
+    item_id: int
+    label_a: str
+    label_b: str
+
+
 class RoundEditIn(BaseModel):
     title: str | None = None
+    # yes_no: every entry's wording
     items: list[ItemTextIn] | None = None
+    # pictures: the question; every pair's labels (the pictures can't change while open)
+    question: str | None = None
+    labels: list[PairLabelsIn] | None = None
     add: list[int] = []
     remove: list[int] = []
 
@@ -171,9 +205,22 @@ class AgainItemIn(BaseModel):
     text: str
 
 
+class AgainPairIn(BaseModel):
+    # None: a new pair. A pair whose pictures changed (or swapped sides) becomes a new one anyway
+    item_id: int | None
+    picture_a: str
+    picture_b: str
+    label_a: str = ""
+    label_b: str = ""
+
+
 class AgainIn(BaseModel):
     title: str
-    items: list[AgainItemIn]
+    # yes_no
+    items: list[AgainItemIn] = []
+    # pictures
+    question: str | None = None
+    pairs: list[AgainPairIn] = []
     participants: list[int]
 
 
@@ -194,6 +241,11 @@ class AnswersIn(BaseModel):
 class ResultItem(BaseModel):
     item_id: int
     text: str
+    # Picture surveys, as shown in this round; None for yes/no entries
+    picture_a: str | None
+    picture_b: str | None
+    label_a: str | None
+    label_b: str | None
 
 
 class ResultAnswer(BaseModel):

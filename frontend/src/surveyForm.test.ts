@@ -14,6 +14,9 @@ const participant = (id: number, name: string, submitted: boolean, active = true
 const view: SurveyView = {
     id: 's1',
     title: 'Wochenende',
+    kind: 'yes_no',
+    question: null,
+    only_here_pictures: 0,
     author: person(1, 'Admin'),
     is_author: true,
     is_participant: false,
@@ -22,8 +25,8 @@ const view: SurveyView = {
         opened_at: '2026-12-01T10:00:00Z',
         closed_at: null,
         items: [
-            { item_id: 10, text: 'Wandern', changed_at: null, previous_text: null, changed_since_my_submit: false },
-            { item_id: 11, text: 'See', changed_at: null, previous_text: null, changed_since_my_submit: false },
+            { item_id: 10, text: 'Wandern', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
+            { item_id: 11, text: 'See', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
         ],
     },
     my_answers: null,
@@ -110,7 +113,9 @@ describe('toBody', () => {
     it('new: trimmed texts only', () => {
         expect(toBody('new', { ...valid, title: ' Ferien ', items: withItems([' Meer ']).items })).toEqual({
             title: 'Ferien',
+            kind: 'yes_no',
             items: ['Meer'],
+            pairs: [],
             participants: [2],
         });
     });
@@ -145,6 +150,7 @@ describe('toBody', () => {
                 { item_id: 11, text: 'See' },
                 { item_id: null, text: 'Museum' },
             ],
+            pairs: [],
             participants: [2, 3],
         });
     });

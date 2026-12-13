@@ -55,8 +55,9 @@ export function toBody(mode: 'again', state: FormState, view?: SurveyView): Agai
 export function toBody(mode: Mode, state: FormState, view?: SurveyView): SurveyIn | RoundEditIn | AgainIn {
     const title = state.title.trim();
     const items = state.items.map((item) => ({ item_id: item.itemId, text: item.text.trim() }));
-    if (mode === 'new') return { title, items: items.map((item) => item.text), participants: state.participants };
-    if (mode === 'again') return { title, items, participants: state.participants };
+    if (mode === 'new')
+        return { title, kind: 'yes_no', items: items.map((item) => item.text), pairs: [], participants: state.participants };
+    if (mode === 'again') return { title, items, pairs: [], participants: state.participants };
     const before = view!.round.items;
     const reworded = items.some((item, i) => item.text !== before[i]?.text);
     const had = (view!.participants ?? []).map((p) => p.person.id);

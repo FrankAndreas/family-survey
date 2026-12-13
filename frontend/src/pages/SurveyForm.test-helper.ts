@@ -12,6 +12,9 @@ const by = (id: number) => people.find((p) => p.id === id)!;
 export const open: SurveyView = {
     id: 's1',
     title: 'Wochenende',
+    kind: 'yes_no',
+    question: null,
+    only_here_pictures: 0,
     author: by(1),
     is_author: true,
     is_participant: false,
@@ -20,8 +23,8 @@ export const open: SurveyView = {
         opened_at: '2026-12-01T10:00:00Z',
         closed_at: null,
         items: [
-            { item_id: 10, text: 'Wandern', changed_at: null, previous_text: null, changed_since_my_submit: false },
-            { item_id: 11, text: 'See', changed_at: null, previous_text: null, changed_since_my_submit: false },
+            { item_id: 10, text: 'Wandern', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
+            { item_id: 11, text: 'See', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
         ],
     },
     my_answers: null,
@@ -37,7 +40,7 @@ export const open: SurveyView = {
 export const closed: SurveyView = { ...open, round: { ...open.round, closed_at: '2026-12-02T10:00:00Z' } };
 
 // What the forms in the tests send
-export const newBody = { title: 'Ferien', items: ['Berge', 'Meer'], participants: [2] };
+export const newBody = { title: 'Ferien', kind: 'yes_no', items: ['Berge', 'Meer'], pairs: [], participants: [2] };
 export const againBody = {
     title: 'Wochenende',
     items: [
@@ -45,6 +48,7 @@ export const againBody = {
         { item_id: 11, text: 'See' },
         { item_id: null, text: 'Museum' },
     ],
+    pairs: [],
     participants: [2, 3],
 };
 

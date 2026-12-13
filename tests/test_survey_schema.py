@@ -39,9 +39,14 @@ def test_schema_is_cached_an_hour(client):
     assert answer.headers["Cache-Control"] == "private, max-age=3600"
 
 
+# Picture surveys can't be imported (an AI can't hand over pictures): their fields stay out of the import
+PICTURE_FIELDS = {"kind", "question", "pairs"}
+
+
 def test_import_covers_every_create_field():
     # A new survey field must be importable too: fails here until SurveyImport has it
-    assert set(schemas.SurveyIn.model_fields) - {"participants"} <= set(schemas.SurveyImport.model_fields)
+    fields = set(schemas.SurveyIn.model_fields) - {"participants"} - PICTURE_FIELDS
+    assert fields <= set(schemas.SurveyImport.model_fields)
     assert "participants" in schemas.SurveyImport.model_fields
 
 
@@ -65,16 +70,18 @@ def test_rules_accept_each_limit():
 
 
 # Where a limit would be copied: a column length, a pydantic length, a comparison. Not any 200 or 30 (a status code, a
-# number of days). Migrations are history and keep the numbers they were written with. MAX_PAIRS (20) is left out:
-# String(20) is the theme column, not a copy
-LIMIT_COPY = re.compile(r"(String\(|_length\s*=\s*|[<>]=?\s*)(120|200|30|40|1600|400)\b")
+# number of days). Migrations are history and keep the numbers they were written with. MAX_PAIRS (20) only in a
+# pydantic length or a comparison: String(20) is the theme column, not a copy
+LIMIT_COPY = re.compile(r"(String\(|_length\s*=\s*|[<>]=?\s*)(120|200|30|40|1600|400)\b|(_length\s*=\s*|[<>]=?\s*)20\b")
 
 
 def test_the_limit_scan_finds_copies_and_nothing_else():
-    copies = ['String(120)', 'max_length=200', 'if len(items) > 30:', 'n >= 30', 'String(40)', 'edge > 1600', 'w <= 400']
+    copies = ['String(120)', 'max_length=200', 'if len(items) > 30:', 'n >= 30', 'String(40)', 'edge > 1600']
+    copies += ['w <= 400', 'if len(pairs) > 20:', 'max_length=20']
     for copy in copies:
         assert LIMIT_COPY.search(copy), copy
-    for other in ['status_code=200', 'timedelta(days=30)', 'return 120', 'String(1200)', 'status = 400', 'String(20)']:
+    for other in ['status_code=200', 'timedelta(days=30)', 'return 120', 'String(1200)', 'status = 400', 'String(20)',
+                  'max_length=2048', 'n > 200_000']:
         assert not LIMIT_COPY.search(other), other
 
 
