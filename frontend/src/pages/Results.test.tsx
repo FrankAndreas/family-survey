@@ -116,7 +116,7 @@ describe('results page', () => {
         expect(wandern[0]).toHaveAccessibleName(/Ja 2, Vielleicht 1, Nein 0/);
         expect(within(row('Kino')).getByText('–')).toBeInTheDocument();
         expect(within(table).getByRole('rowheader', { name: 'Zoo' })).toBeInTheDocument();
-        expect(Element.prototype.scrollTo).toHaveBeenCalled();
+        await waitFor(() => expect(Element.prototype.scrollTo).toHaveBeenCalled());
     });
 
     it('tapping a cell shows the names per answer, old wording marked', async () => {
