@@ -46,8 +46,13 @@ def test_participant_cannot_see_results_or_participants(w):
 def test_participant_loses_sight_when_closed(w):
     sid = w.create()
     assert w.call("Admin", "POST", f"/api/surveys/{sid}/round/close").status_code == 200
-    assert w.view("Lena", sid).status_code == 404
+    # The link tells them it is closed; they are not left with an unexplained "not found"
+    r = w.view("Lena", sid)
+    assert (r.status_code, r.json()["detail"]) == (409, "round_closed")
     assert w.home("Lena")["to_answer"] == []
+    # Closed-round participants still see nothing of the author-only routes
+    assert w.call("Lena", "GET", f"/api/surveys/{sid}/results").status_code == 404
+    assert w.call("Tim", "GET", f"/api/surveys/{sid}").status_code == 404
 
 
 def test_past_participant_not_in_new_round(w):
