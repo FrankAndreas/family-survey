@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as surveys from '../surveys';
 import Answer from './Answer';
+import { pictureAsParticipant, pictureChanged, QUESTION } from './Pictures.test-helper';
 import { asAuthor, authorAndParticipant, closedForAuthor, failure, reworded, rewordedLater, submitted, survey } from './Answer.test-helper';
 
 // Only the two calls the page makes are replaced: errorCode stays real
@@ -230,5 +231,33 @@ describe('answer page', () => {
         await router.navigate('/');
         expect(confirm).not.toHaveBeenCalled();
         expect(router.state.location.pathname).toBe('/');
+    });
+
+    describe('a picture survey', () => {
+        it('shows the question and the pairs; Abschicken waits for every pair and sends a / b', async () => {
+            getSurvey.mockResolvedValue(pictureAsParticipant);
+            submitAnswers.mockResolvedValue(pictureAsParticipant);
+            const user = userEvent.setup();
+            show();
+            expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+            expect(screen.getByRole('radiogroup', { name: 'Paar 1: Strand oder Berge' })).toBeInTheDocument();
+            expect(screen.getByRole('radiogroup', { name: 'Paar 2' })).toBeInTheDocument();
+            expect(submit()).toBeDisabled();
+            await user.click(screen.getByRole('radio', { name: 'Berge' }));
+            expect(submit()).toBeDisabled();
+            await user.click(screen.getAllByRole('radio', { name: 'Bild A' })[0]);
+            expect(submit()).toBeEnabled();
+            await user.click(submit());
+            expect(submitAnswers).toHaveBeenCalledWith('s1', pictureAsParticipant, { 20: 'b', 21: 'a' });
+        });
+
+        it('a pair whose labels changed is marked, with the labels it had', async () => {
+            getSurvey.mockResolvedValue(pictureChanged);
+            show();
+            expect(await screen.findByText('Geändert, vorher: «Strand / Berge»')).toBeInTheDocument();
+            // The earlier choices are shown
+            expect(screen.getByRole('radio', { name: 'Meer' })).toHaveAttribute('aria-checked', 'true');
+            expect(screen.getAllByRole('radio', { name: 'Bild B' })[0]).toHaveAttribute('aria-checked', 'true');
+        });
     });
 });

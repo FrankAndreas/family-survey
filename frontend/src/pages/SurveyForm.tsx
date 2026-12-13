@@ -7,7 +7,7 @@ import ItemListEditor from '../components/ItemListEditor';
 import PairListEditor from '../components/PairListEditor';
 import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
 import { loadPictureLimits, type PictureLimits } from '../pictures';
-import { answeredCount, initialState, newPair, toBody, validate, type FormError, type FormState, type Mode, type SurveyKind } from '../surveyForm';
+import { answeredCount, initialState, newPair, toBody, validate, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
 import { loadSchema, type Limits } from '../surveySchema';
 import { createSurvey, editRound, getPeople, getSurvey, sendAgain, type PersonOut, type SurveyView } from '../surveys';
 import { BUTTON, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
@@ -156,6 +156,14 @@ export default function SurveyForm() {
         return before && before.text !== item.text.trim() ? answeredCount(view, item.itemId) : 0;
     };
 
+    // Pair labels changed in the open round: those who already answered it are asked to check again
+    const labelsChangedFor = (pair: FormPair) => {
+        if (mode !== 'edit' || !view || pair.itemId === null) return 0;
+        const before = view.round.items.find((i) => i.item_id === pair.itemId);
+        const changed = before && (pair.a?.label.trim() !== (before.label_a ?? '') || pair.b?.label.trim() !== (before.label_b ?? ''));
+        return changed ? answeredCount(view, pair.itemId) : 0;
+    };
+
     async function save() {
         if (!limits) return;
         if (state!.kind === 'pictures' && !pictureLimits) return;
@@ -247,7 +255,15 @@ export default function SurveyForm() {
                     </div>
                     <fieldset className="space-y-2">
                         <legend className="font-medium">{t('form.pairs')}</legend>
-                        {pictureLimits && <PairListEditor pairs={state.pairs} limits={pictureLimits} onChange={(pairs) => setState({ ...state, pairs })} />}
+                        {pictureLimits && (
+                            <PairListEditor
+                                pairs={state.pairs}
+                                limits={pictureLimits}
+                                locked={mode === 'edit'}
+                                answeredAfterChange={labelsChangedFor}
+                                onChange={(pairs) => setState({ ...state, pairs })}
+                            />
+                        )}
                     </fieldset>
                 </>
             ) : (

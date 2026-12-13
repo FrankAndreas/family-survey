@@ -25,14 +25,27 @@ export const newPair = (): FormPair => ({ key: newKey(), itemId: null, a: null, 
 
 const size = (text: string) => [...text].length;
 
+// A slot for a picture that came with the round: its category isn't part of the round, so it is left empty (and
+// never saved to the picture from here, see PictureSlot)
+const slotOf = (pictureId: string | null, label: string | null): SlotValue | null =>
+    pictureId ? { pictureId, label: label ?? '', category: '' } : null;
+
 export function initialState(mode: Mode, view?: SurveyView): FormState {
-    // Picture surveys are created here; editing and sending them again is not in this form yet
-    const picture = (): Pick<FormState, 'kind' | 'question' | 'pairs'> => ({ kind: 'yes_no', question: '', pairs: [] });
-    if (mode === 'new' || !view) return { title: '', items: [newItem()], participants: [], ...picture() };
+    if (mode === 'new' || !view) return { title: '', items: [newItem()], participants: [], kind: 'yes_no', question: '', pairs: [] };
+    const pictures = view.kind === 'pictures';
     return {
-        ...picture(),
         title: view.title,
-        items: view.round.items.map((item) => ({ key: newKey(), itemId: item.item_id, text: item.text })),
+        kind: view.kind,
+        question: view.question ?? '',
+        items: pictures ? [] : view.round.items.map((item) => ({ key: newKey(), itemId: item.item_id, text: item.text })),
+        pairs: pictures
+            ? view.round.items.map((item) => ({
+                  key: newKey(),
+                  itemId: item.item_id,
+                  a: slotOf(item.picture_a, item.label_a),
+                  b: slotOf(item.picture_b, item.label_b),
+              }))
+            : [],
         participants:
             mode === 'again' ? [...(view.default_participants ?? [])] : (view.participants ?? []).map((p) => p.person.id),
     };
@@ -100,28 +113,32 @@ function checkPictures(state: FormState, limits: PictureLimits, found: Set<FormE
     return found;
 }
 
+const pairBody = (pair: FormPair) => ({
+    picture_a: pair.a!.pictureId,
+    picture_b: pair.b!.pictureId,
+    label_a: pair.a!.label.trim(),
+    label_b: pair.b!.label.trim(),
+});
+
 export function toBody(mode: 'new', state: FormState): SurveyIn;
 export function toBody(mode: 'edit', state: FormState, view: SurveyView): RoundEditIn;
 export function toBody(mode: 'again', state: FormState, view?: SurveyView): AgainIn;
 export function toBody(mode: Mode, state: FormState, view?: SurveyView): SurveyIn | RoundEditIn | AgainIn {
     const title = state.title.trim();
+    const pictures = state.kind === 'pictures';
     const items = state.items.map((item) => ({ item_id: item.itemId, text: item.text.trim() }));
-    if (mode === 'new' && state.kind === 'pictures')
-        return {
-            title,
-            kind: 'pictures',
-            question: state.question.trim(),
-            items: [],
-            pairs: state.pairs.map(({ a, b }) => ({
-                picture_a: a!.pictureId,
-                picture_b: b!.pictureId,
-                label_a: a!.label.trim(),
-                label_b: b!.label.trim(),
-            })),
-            participants: state.participants,
-        };
+    if (mode === 'new' && pictures)
+        return { title, kind: 'pictures', question: state.question.trim(), items: [], pairs: state.pairs.map(pairBody), participants: state.participants };
     if (mode === 'new')
         return { title, kind: 'yes_no', items: items.map((item) => item.text), pairs: [], participants: state.participants };
+    if (mode === 'again' && pictures)
+        return {
+            title,
+            question: state.question.trim(),
+            items: [],
+            pairs: state.pairs.map((pair) => ({ item_id: pair.itemId, ...pairBody(pair) })),
+            participants: state.participants,
+        };
     if (mode === 'again') return { title, items, pairs: [], participants: state.participants };
     const before = view!.round.items;
     const reworded = items.some((item, i) => item.text !== before[i]?.text);
@@ -131,7 +148,17 @@ export function toBody(mode: Mode, state: FormState, view?: SurveyView): SurveyI
         remove: had.filter((id) => !state.participants.includes(id)),
     };
     if (title !== view!.title) body.title = title;
-    if (reworded) body.items = items.map((item) => ({ item_id: item.item_id!, text: item.text }));
+    if (pictures) {
+        const question = state.question.trim();
+        if (question !== (view!.question ?? '')) body.question = question;
+        const labels = state.pairs
+            .map((pair) => ({ item_id: pair.itemId!, label_a: pair.a!.label.trim(), label_b: pair.b!.label.trim() }))
+            .filter(({ item_id, label_a, label_b }) => {
+                const was = before.find((item) => item.item_id === item_id);
+                return label_a !== (was?.label_a ?? '') || label_b !== (was?.label_b ?? '');
+            });
+        if (labels.length > 0) body.labels = labels;
+    } else if (reworded) body.items = items.map((item) => ({ item_id: item.item_id!, text: item.text }));
     return body;
 }
 

@@ -31,7 +31,7 @@ beforeEach(() => {
 
 const asSlot = (p: pictures.PictureOut): SlotValue => ({ pictureId: p.id, label: p.label, category: p.category });
 const onChange = vi.fn();
-function Harness({ start = null }: { start?: SlotValue | null }) {
+function Harness({ start = null, carried = false, locked = false }: { start?: SlotValue | null; carried?: boolean; locked?: boolean }) {
     const [value, setValue] = useState<SlotValue | null>(start);
     return (
         <PictureSlot
@@ -43,6 +43,8 @@ function Harness({ start = null }: { start?: SlotValue | null }) {
             limits={PICTURE_LIMITS}
             side="A"
             pairNumber={1}
+            carried={carried}
+            locked={locked}
         />
     );
 }
@@ -162,5 +164,36 @@ describe('PictureSlot', () => {
         await user.click(screen.getByRole('button', { name: 'Bild ändern' }));
         expect(onChange).toHaveBeenLastCalledWith(null);
         expect(screen.getByRole('button', { name: 'Aus meinen Bildern' })).toBeInTheDocument();
+    });
+
+    it('a picture that came with the round: its label is never saved to the picture, no category field', async () => {
+        const user = userEvent.setup();
+        render(<Harness start={asSlot(nameless)} carried />);
+        expect(screen.queryByRole('combobox', { name: 'Kategorie A' })).not.toBeInTheDocument();
+        await user.type(screen.getByRole('textbox', { name: 'Beschriftung A' }), KATZE);
+        await user.tab();
+        expect(patchPicture).not.toHaveBeenCalled();
+        expect(onChange).toHaveBeenLastCalledWith({ ...asSlot(nameless), label: KATZE });
+    });
+
+    it('a carried slot that is replaced behaves like a new one', async () => {
+        const user = userEvent.setup();
+        uploadPicture.mockResolvedValue(nameless);
+        patchPicture.mockResolvedValue({ ...nameless, label: KATZE });
+        render(<Harness start={asSlot(strand)} carried />);
+        await user.click(screen.getByRole('button', { name: 'Bild ändern' }));
+        await user.upload(screen.getByLabelText('Datei wählen'), png());
+        await user.type(await screen.findByRole('textbox', { name: 'Beschriftung A' }), KATZE);
+        await user.tab();
+        await waitFor(() => expect(patchPicture).toHaveBeenCalledWith('p-nameless', { label: KATZE }));
+        expect(screen.getByRole('combobox', { name: 'Kategorie A' })).toBeInTheDocument();
+    });
+
+    it('a locked slot keeps its picture: no change button, the label stays editable', async () => {
+        const user = userEvent.setup();
+        render(<Harness start={asSlot(strand)} carried locked />);
+        expect(screen.queryByRole('button', { name: 'Bild ändern' })).not.toBeInTheDocument();
+        await user.type(screen.getByRole('textbox', { name: 'Beschriftung A' }), '!');
+        expect(onChange).toHaveBeenLastCalledWith({ ...asSlot(strand), label: `${strand.label}!` });
     });
 });

@@ -41,3 +41,13 @@ describe('errorCode', () => {
         expect(surveys.errorCode(new Error('x'))).toBeNull();
     });
 });
+
+describe('deleteSurvey', () => {
+    it('keeps the pictures by default and deletes the survey-only ones when asked', async () => {
+        const del = vi.spyOn(api, 'delete').mockResolvedValue({ data: null });
+        await surveys.deleteSurvey('abc');
+        expect(del).toHaveBeenLastCalledWith('/api/surveys/abc', { params: undefined });
+        await surveys.deleteSurvey('abc', true);
+        expect(del).toHaveBeenLastCalledWith('/api/surveys/abc', { params: { pictures: 'delete' } });
+    });
+});

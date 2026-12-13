@@ -12,9 +12,9 @@ vi.mock('../pictures', async (original) => ({ ...(await original<typeof import('
 beforeAll(() => i18n.changeLanguage('de'));
 
 const filled = (key: string, id: string) => ({ key, itemId: null, a: { pictureId: id, label: id, category: '' }, b: null });
-function Harness({ start, max = PICTURE_LIMITS.max_pairs }: { start: FormPair[]; max?: number }) {
+function Harness({ start, max = PICTURE_LIMITS.max_pairs, locked = false }: { start: FormPair[]; max?: number; locked?: boolean }) {
     const [pairs, setPairs] = useState(start);
-    return <PairListEditor pairs={pairs} onChange={setPairs} limits={{ ...PICTURE_LIMITS, max_pairs: max }} />;
+    return <PairListEditor pairs={pairs} onChange={setPairs} limits={{ ...PICTURE_LIMITS, max_pairs: max }} locked={locked} />;
 }
 const first = (): FormPair[] => [filled('k1', 'eins'), filled('k2', 'zwei')];
 
@@ -36,5 +36,20 @@ describe('PairListEditor', () => {
         expect(screen.getByRole('button', { name: 'Paar 1 nach oben' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Paar 2 nach unten' })).toBeDisabled();
         expect(screen.getByRole('button', { name: /Paar hinzufügen/ })).toBeDisabled();
+    });
+
+    it('locked (open round): no adding, removing or moving, no swapping a picture, and the hint says why', () => {
+        const carried = (key: string, itemId: number): FormPair => ({ ...filled(key, 'x'), itemId, b: { pictureId: 'y', label: 'y', category: '' } });
+        render(<Harness start={[carried('k1', 1), carried('k2', 2)]} locked />);
+        expect(screen.queryByRole('button', { name: /Paar hinzufügen/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /entfernen|nach oben|nach unten/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Bild ändern' })).not.toBeInTheDocument();
+        expect(screen.getAllByRole('textbox', { name: 'Beschriftung A' })).toHaveLength(2);
+        expect(screen.getByText(/lassen sich nur die Beschriftungen ändern/)).toBeInTheDocument();
+    });
+
+    it('an answered pair whose labels changed says how many will be asked again', () => {
+        render(<PairListEditor pairs={first()} onChange={() => {}} limits={PICTURE_LIMITS} answeredAfterChange={(p) => (p.key === 'k1' ? 2 : 0)} />);
+        expect(screen.getAllByText(/2 haben schon geantwortet/)).toHaveLength(1);
     });
 });
