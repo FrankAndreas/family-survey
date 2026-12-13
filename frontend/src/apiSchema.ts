@@ -119,6 +119,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New Draft */
+        post: operations["new_draft_api_drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drafts/{survey_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Draft */
+        put: operations["save_draft_api_drafts__survey_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drafts/{survey_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Draft */
+        post: operations["send_draft_api_drafts__survey_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/surveys/{survey_id}/round": {
         parameters: {
             query?: never;
@@ -457,6 +508,58 @@ export interface components {
             /** Id */
             id: string;
         };
+        /**
+         * DraftIn
+         * @description A draft's whole content as the form has it; only the limits are checked until it is sent.
+         */
+        DraftIn: {
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** @default yes_no */
+            kind: components["schemas"]["SurveyKind"];
+            /**
+             * Items
+             * @default []
+             */
+            items: string[];
+            /** Question */
+            question?: string | null;
+            /**
+             * Pairs
+             * @default []
+             */
+            pairs: components["schemas"]["DraftPairIn"][];
+        };
+        /** DraftPairIn */
+        DraftPairIn: {
+            /** Picture A */
+            picture_a?: string | null;
+            /** Picture B */
+            picture_b?: string | null;
+            /**
+             * Label A
+             * @default
+             */
+            label_a: string;
+            /**
+             * Label B
+             * @default
+             */
+            label_b: string;
+        };
+        /** DraftRow */
+        DraftRow: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            kind: components["schemas"]["SurveyKind"];
+            /** Size */
+            size: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -468,6 +571,8 @@ export interface components {
             to_answer: components["schemas"]["ToAnswer"][];
             /** Mine */
             mine: components["schemas"]["Mine"][];
+            /** Drafts */
+            drafts: components["schemas"]["DraftRow"][];
         };
         /** ItemTextIn */
         ItemTextIn: {
@@ -703,15 +808,17 @@ export interface components {
         RoundView: {
             /** Number */
             number: number;
-            /**
-             * Opened At
-             * Format: date-time
-             */
-            opened_at: string;
+            /** Opened At */
+            opened_at: string | null;
             /** Closed At */
             closed_at: string | null;
             /** Items */
             items: components["schemas"]["RoundItemOut"][];
+        };
+        /** SendIn */
+        SendIn: {
+            /** Participants */
+            participants: number[];
         };
         /** SurveyIn */
         SurveyIn: {
@@ -753,6 +860,8 @@ export interface components {
             is_author: boolean;
             /** Is Participant */
             is_participant: boolean;
+            /** Draft */
+            draft: boolean;
             round: components["schemas"]["RoundView"];
             /** My Answers */
             my_answers: {
@@ -971,6 +1080,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_draft_api_drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_drafts__survey_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_draft_api_drafts__survey_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
                 };
             };
             /** @description Validation Error */

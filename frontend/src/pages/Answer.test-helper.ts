@@ -13,6 +13,7 @@ export const survey: SurveyView = {
     author: admin,
     is_author: false,
     is_participant: true,
+    draft: false,
     round: {
         number: 1,
         opened_at: '2026-12-01T10:00:00Z',

@@ -10,6 +10,7 @@ export const toAnswer: HomeOut = {
         { id: 'a3', title: 'Ausflug', author: admin, round: 2, status: 'check' },
     ],
     mine: [],
+    drafts: [],
 };
 
 export const mine: HomeOut = {
@@ -18,4 +19,5 @@ export const mine: HomeOut = {
         { id: 'm1', title: 'Wochenende', round: 3, open: true, submitted: 2, total: 4 },
         { id: 'm2', title: 'Geburtstag', round: 1, open: false, submitted: 4, total: 4 },
     ],
+    drafts: [],
 };

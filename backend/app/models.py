@@ -112,8 +112,9 @@ class Round(Base):
     id = Column(Integer, primary_key=True)
     survey_id = Column(String(36), ForeignKey("surveys.id", ondelete="CASCADE"), nullable=False)
     number = Column(Integer, nullable=False)
-    opened_at = Column(DateTime, default=utcnow, nullable=False)
-    # None: the round is open
+    # None: a draft (round 1 of a survey not sent yet; it has no participants, so only its author sees it)
+    opened_at = Column(DateTime)
+    # None: the round is open (or a draft)
     closed_at = Column(DateTime)
 
     items = relationship("RoundItem", order_by="RoundItem.position", cascade="all, delete-orphan", passive_deletes=True)

@@ -229,6 +229,151 @@
         }
       }
     },
+    "/api/drafts": {
+      "post": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "New Draft",
+        "operationId": "new_draft_api_drafts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{survey_id}": {
+      "put": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Save Draft",
+        "operationId": "save_draft_api_drafts__survey_id__put",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{survey_id}/send": {
+      "post": {
+        "tags": [
+          "surveys"
+        ],
+        "summary": "Send Draft",
+        "operationId": "send_draft_api_drafts__survey_id__send_post",
+        "parameters": [
+          {
+            "name": "survey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Survey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/surveys/{survey_id}/round": {
       "patch": {
         "tags": [
@@ -1130,6 +1275,114 @@
         ],
         "title": "CreatedOut"
       },
+      "DraftIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SurveyKind",
+            "default": "yes_no"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/DraftPairIn"
+            },
+            "type": "array",
+            "title": "Pairs",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "DraftIn",
+        "description": "A draft's whole content as the form has it; only the limits are checked until it is sent."
+      },
+      "DraftPairIn": {
+        "properties": {
+          "picture_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture A"
+          },
+          "picture_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture B"
+          },
+          "label_a": {
+            "type": "string",
+            "title": "Label A",
+            "default": ""
+          },
+          "label_b": {
+            "type": "string",
+            "title": "Label B",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "DraftPairIn"
+      },
+      "DraftRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SurveyKind"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "size"
+        ],
+        "title": "DraftRow"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1158,12 +1411,20 @@
             },
             "type": "array",
             "title": "Mine"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftRow"
+            },
+            "type": "array",
+            "title": "Drafts"
           }
         },
         "type": "object",
         "required": [
           "to_answer",
-          "mine"
+          "mine",
+          "drafts"
         ],
         "title": "HomeOut"
       },
@@ -1858,8 +2119,15 @@
             "title": "Number"
           },
           "opened_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Opened At"
           },
           "closed_at": {
@@ -1890,6 +2158,22 @@
           "items"
         ],
         "title": "RoundView"
+      },
+      "SendIn": {
+        "properties": {
+          "participants": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Participants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "participants"
+        ],
+        "title": "SendIn"
       },
       "SurveyIn": {
         "properties": {
@@ -1986,6 +2270,10 @@
             "type": "boolean",
             "title": "Is Participant"
           },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft"
+          },
           "round": {
             "$ref": "#/components/schemas/RoundView"
           },
@@ -2064,6 +2352,7 @@
           "author",
           "is_author",
           "is_participant",
+          "draft",
           "round",
           "my_answers",
           "my_submitted_at",
