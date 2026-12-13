@@ -7,7 +7,7 @@ import i18n from '../i18n';
 import * as surveys from '../surveys';
 import { failure } from './Answer.test-helper';
 import SurveyForm from './SurveyForm';
-import { againBody, closed, newBody, open, people } from './SurveyForm.test-helper';
+import { againBody, closed, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
 
 vi.mock('../surveys', async (original) => ({
     ...(await original<typeof import('../surveys')>()),
@@ -34,6 +34,7 @@ function show(path: string) {
             { path: '/new', element: <SurveyForm /> },
             { path: '/s/:id/edit', element: <SurveyForm /> },
             { path: '/s/:id/again', element: <SurveyForm /> },
+            { path: '/s/:id', element: null },
             { path: '/s/:id/results', element: null },
             { path: '/', element: null },
         ],
@@ -158,5 +159,13 @@ describe('again mode', () => {
         getSurvey.mockResolvedValue(open);
         const router = show('/s/s1/again');
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1/results'));
+    });
+});
+
+describe('someone who is not the author', () => {
+    it.each(['/s/s1/edit', '/s/s1/again'])('%s goes to the survey itself', async (path) => {
+        getSurvey.mockResolvedValue(path.endsWith('edit') ? participantOnly(open) : participantOnly(closed));
+        const router = show(path);
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1'));
     });
 });

@@ -14,7 +14,7 @@ default, English per person.
   join). Rewording an item while a round is open asks those who already answered to check it again.
 - **Results** for the author: who has answered, and a comparison table (items as rows, rounds as columns, counts of
   yes · maybe · no, names on tap). Others see only their own answers; a survey is invisible to people it wasn't asked of.
-- Phone first: big buttons, no sideways scrolling, three themes, German and English per person.
+- Phone first: big buttons, the comparison table scrolls sideways with the item column fixed, three themes, German and English per person.
 
 The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-family-survey-design.md).
 

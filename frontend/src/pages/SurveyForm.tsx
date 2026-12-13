@@ -87,6 +87,8 @@ export default function SurveyForm() {
         );
     }
     if (!state || !people) return <p className="text-muted">{t('common.loading')}</p>;
+    // Only the author edits or sends again: a participant's place is the survey itself
+    if (view && !view.is_author) return <Navigate to={`/s/${view.id}`} replace />;
     // Editing is for the open round, sending again for a closed one: otherwise the results are the place to be
     if (view && (mode === 'edit') !== (view.round.closed_at === null)) return <Navigate to={`/s/${view.id}/results`} replace />;
 
