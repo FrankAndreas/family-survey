@@ -104,6 +104,28 @@ describe('PictureSlot', () => {
         expect(uploadPicture).toHaveBeenCalledWith(file, '');
     });
 
+    it('a paste into a locked slot does nothing: no upload, the picture stays', () => {
+        render(<Harness start={asSlot(strand)} carried locked />);
+        paste(screen.getByRole('group', { name: 'Bild A, Paar 1' }), [png()]);
+        expect(uploadPicture).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+        expect(screen.getByRole('img', { name: 'Bild A' })).toHaveAttribute('src', '/api/pictures/p-strand?size=thumb');
+    });
+
+    it('a paste while an upload is still running does nothing', async () => {
+        const user = userEvent.setup();
+        let arrive: (p: pictures.PictureOut) => void = () => undefined;
+        uploadPicture.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+        render(<Harness />);
+        await user.upload(screen.getByLabelText('Datei wählen'), png());
+        expect(await screen.findByRole('status')).toBeInTheDocument();
+        paste(screen.getByRole('group', { name: 'Bild A, Paar 1' }), [png('image.png')]);
+        expect(uploadPicture).toHaveBeenCalledTimes(1);
+        arrive(strand);
+        expect(await screen.findByDisplayValue('Strand')).toBeInTheDocument();
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
     it('pasted text is left alone', () => {
         render(<Harness />);
         fireEvent.paste(screen.getByRole('textbox', { name: 'Link zu einem Bild' }), {

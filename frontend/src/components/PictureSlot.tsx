@@ -79,10 +79,13 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
     }
 
     function chosen(file: File | undefined) {
+        if (busy) return;
         if (file && !tooBig(file)) void run(() => uploadPicture(file));
     }
 
     function pasted(event: ClipboardEvent) {
+        // A locked slot keeps its picture (open round), and one upload at a time
+        if (locked || busy) return;
         const item = [...event.clipboardData.items].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
         const file = item?.getAsFile();
         if (!file) return;
