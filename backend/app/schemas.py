@@ -192,7 +192,7 @@ class RoundEditIn(BaseModel):
     title: str | None = None
     # yes_no: every entry's wording
     items: list[ItemTextIn] | None = None
-    # pictures: the question; every pair's labels (the pictures can't change while open)
+    # pictures: the question; labels of the pairs to change, each one of the open round's (pictures can't change)
     question: str | None = None
     labels: list[PairLabelsIn] | None = None
     add: list[int] = []
