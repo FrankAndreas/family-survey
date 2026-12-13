@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from . import ids, pictures, timeutil
@@ -168,6 +168,17 @@ def is_draft(survey: Survey) -> bool:
     return survey.rounds[0].opened_at is None
 
 
+def _still_draft(db: Session, rnd: Round, **values) -> None:
+    """Changes the draft's round only if it is still unsent, in the database: another tab may have sent it since this
+    request read it. The write also holds SQLite's lock until commit, so the rest of the change can't interleave."""
+    done = db.execute(
+        update(Round).where(Round.id == rnd.id, Round.opened_at.is_(None)).values(**values or {"number": Round.number}),
+        execution_options={"synchronize_session": False},
+    )
+    if done.rowcount != 1:
+        raise Conflict("already_sent")
+
+
 def _open_round(survey: Survey) -> Round:
     rnd = current_round(survey)
     if rnd.opened_at is None:
@@ -296,6 +307,7 @@ def save_draft(
         db.add(survey)
         db.flush()
     else:
+        _still_draft(db, survey.rounds[0])
         survey.title, survey.kind, survey.question = title, kind, question
         # No answers can hang on a draft's entries: they start afresh
         survey.rounds[0].items.clear()
@@ -332,6 +344,7 @@ def send_draft(db: Session, survey: Survey, participant_ids: Sequence[int]) -> S
     )
     people = _checked_people(db, participant_ids)
     now = timeutil.utcnow()
+    _still_draft(db, rnd, opened_at=now)
     survey.title, survey.question, survey.created_at = title, question, now
     if not is_pictures:
         for ri, text in zip(rnd.items, items):

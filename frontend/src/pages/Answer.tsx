@@ -92,6 +92,8 @@ export default function Answer() {
         );
     }
     if (!view) return <p className="text-muted">{t('common.loading')}</p>;
+    // The author's own draft is finished in its form
+    if (view.draft && view.is_author) return <Navigate to={`/s/${view.id}/draft`} replace />;
     // Someone who only asked the question has nothing to answer: their place is the results
     if (view.is_author && !view.is_participant) return <Navigate to={`/s/${view.id}/results`} replace />;
 
