@@ -1,0 +1,210 @@
+"""The survey routes. They only translate: the rules are in surveys.py, who may see what in visibility.py."""
+
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy.orm import Session
+
+from . import auth, schemas, surveys, visibility
+from .database import get_db
+from .errors import Conflict
+from .models import Survey, User
+from .surveys import ItemText
+
+router = APIRouter(tags=["surveys"])
+
+
+def person(user: User) -> schemas.PersonOut:
+    return schemas.PersonOut(id=user.id, name=user.name, color=user.color)
+
+
+def _total(rnd) -> int:
+    """Active participants plus inactive ones who answered: those who lost access before answering can't hold the
+    round up, but their answers still count."""
+    submitted = {s.user_id for s in rnd.submissions}
+    return sum(1 for p in rnd.participants if p.user.is_active or p.user_id in submitted)
+
+
+def _status(rnd, user_id: int) -> str:
+    if not any(s.user_id == user_id for s in rnd.submissions):
+        return "new"
+    return "check" if surveys.needs_check(rnd, user_id) else "submitted"
+
+
+@router.get("/home", response_model=schemas.HomeOut)
+def home(viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    to_answer = []
+    for survey in db.query(Survey):
+        rnd = surveys.current_round(survey)
+        if rnd.closed_at is None and any(p.user_id == viewer.id for p in rnd.participants):
+            to_answer.append((rnd.opened_at, survey, rnd))
+    to_answer.sort(key=lambda t: t[0], reverse=True)
+    mine = []
+    for survey in db.query(Survey).filter(Survey.author_id == viewer.id):
+        mine.append((survey, surveys.current_round(survey)))
+    # Open ones first, then by the last time a round was opened
+    mine.sort(key=lambda t: (t[1].closed_at is None, t[1].opened_at), reverse=True)
+    return schemas.HomeOut(
+        to_answer=[
+            schemas.ToAnswer(
+                id=s.id, title=s.title, author=person(s.author), round=r.number, status=_status(r, viewer.id)
+            )
+            for _, s, r in to_answer
+        ],
+        mine=[
+            schemas.Mine(
+                id=s.id,
+                title=s.title,
+                round=r.number,
+                open=r.closed_at is None,
+                submitted=len(r.submissions),
+                total=_total(r),
+            )
+            for s, r in mine
+        ],
+    )
+
+
+def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyView:
+    rnd = surveys.current_round(survey)
+    is_author = survey.author_id == viewer.id
+    is_participant = any(p.user_id == viewer.id for p in rnd.participants)
+    mine = next((s for s in rnd.submissions if s.user_id == viewer.id), None)
+    answers = {a.item_id: a.value for a in rnd.answers if a.user_id == viewer.id}
+    my_at = mine.submitted_at if mine else None
+    participants = default = None
+    if is_author:
+        participants = [
+            schemas.ParticipantOut(
+                person=person(p.user),
+                active=p.user.is_active,
+                submitted=any(s.user_id == p.user_id for s in rnd.submissions),
+                needs_check=surveys.needs_check(rnd, p.user_id),
+            )
+            for p in sorted(rnd.participants, key=lambda p: p.user.name_key)
+        ]
+        default = [u.id for u in surveys.default_participants(survey)]
+    return schemas.SurveyView(
+        id=survey.id,
+        title=survey.title,
+        author=person(survey.author),
+        is_author=is_author,
+        is_participant=is_participant,
+        round=schemas.RoundView(
+            number=rnd.number,
+            opened_at=rnd.opened_at,
+            closed_at=rnd.closed_at,
+            items=[
+                schemas.RoundItemOut(
+                    item_id=ri.item_id,
+                    text=ri.text,
+                    changed_at=ri.changed_at,
+                    previous_text=ri.previous_text,
+                    changed_since_my_submit=my_at is not None and ri.changed_at is not None and ri.changed_at > my_at,
+                )
+                for ri in rnd.items
+            ],
+        ),
+        my_answers=answers if mine else None,
+        my_submitted_at=my_at,
+        participants=participants,
+        default_participants=default,
+    )
+
+
+@router.get("/surveys/{survey_id}", response_model=schemas.SurveyView)
+def get_survey(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    access = visibility.load_for(db, survey_id, viewer)
+    return _view(db, access.survey, viewer)
+
+
+@router.post("/surveys", response_model=schemas.CreatedOut, status_code=201)
+def create(body: schemas.SurveyIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    survey = surveys.create_survey(db, viewer.user, body.title, body.items, body.participants)
+    db.commit()
+    return schemas.CreatedOut(id=survey.id)
+
+
+@router.patch("/surveys/{survey_id}/round", response_model=schemas.SurveyView)
+def edit_round(
+    survey_id: str,
+    body: schemas.RoundEditIn,
+    viewer: auth.Viewer = Depends(auth.get_viewer),
+    db: Session = Depends(get_db),
+):
+    survey = visibility.load_as_author(db, survey_id, viewer)
+    items = None if body.items is None else [ItemText(i.item_id, i.text) for i in body.items]
+    surveys.edit_open_round(db, survey, title=body.title, items=items, add_ids=body.add, remove_ids=body.remove)
+    db.commit()
+    return _view(db, survey, viewer)
+
+
+@router.post("/surveys/{survey_id}/round/close", response_model=schemas.SurveyView)
+def close(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    survey = visibility.load_as_author(db, survey_id, viewer)
+    surveys.close_round(db, survey)
+    db.commit()
+    return _view(db, survey, viewer)
+
+
+@router.post("/surveys/{survey_id}/rounds", response_model=schemas.SurveyView)
+def again(
+    survey_id: str, body: schemas.AgainIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)
+):
+    survey = visibility.load_as_author(db, survey_id, viewer)
+    items = [ItemText(i.item_id, i.text) for i in body.items]
+    surveys.send_again(db, survey, body.title, items, body.participants)
+    db.commit()
+    return _view(db, survey, viewer)
+
+
+@router.put("/surveys/{survey_id}/answers", response_model=schemas.SurveyView)
+def answer(
+    survey_id: str, body: schemas.AnswersIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)
+):
+    access = visibility.load_for(db, survey_id, viewer)
+    given = {a.item_id: a.value for a in body.answers}
+    if len(given) != len(body.answers):
+        # The same entry twice: not a complete set of answers
+        raise Conflict("answers_incomplete")
+    surveys.submit(db, access.survey, viewer.user, given)
+    db.commit()
+    return _view(db, access.survey, viewer)
+
+
+@router.delete("/surveys/{survey_id}", status_code=204)
+def delete(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    survey = visibility.load_as_author(db, survey_id, viewer)
+    db.delete(survey)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/surveys/{survey_id}/results", response_model=schemas.ResultsOut)
+def results(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    survey = visibility.load_as_author(db, survey_id, viewer)
+    rounds = []
+    for rnd in survey.rounds:
+        by_id = {u.user_id: u.user for u in rnd.participants}
+        for s in rnd.submissions:
+            by_id.setdefault(s.user_id, db.get(User, s.user_id))
+        order = {ri.item_id: ri.position for ri in rnd.items}
+        answers = sorted(rnd.answers, key=lambda a: (by_id[a.user_id].name_key, order[a.item_id]))
+        rounds.append(
+            schemas.RoundResult(
+                number=rnd.number,
+                opened_at=rnd.opened_at,
+                closed_at=rnd.closed_at,
+                submitted=len(rnd.submissions),
+                total=_total(rnd),
+                items=[schemas.ResultItem(item_id=ri.item_id, text=ri.text) for ri in rnd.items],
+                answers=[
+                    schemas.ResultAnswer(
+                        person=person(by_id[a.user_id]),
+                        item_id=a.item_id,
+                        value=a.value,
+                        old_wording=surveys.old_wording(rnd, a.user_id, a.item_id),
+                    )
+                    for a in answers
+                ],
+            )
+        )
+    return schemas.ResultsOut(rounds=rounds)
