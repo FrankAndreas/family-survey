@@ -131,6 +131,35 @@ cp .deploy.env.example .deploy.env   # once; then set NAS_HOST and NAS_DIR
 scripts/deploy-nas.sh
 ```
 
+### Updating to the picture surveys
+
+The update that brings picture surveys changes the database (new tables and columns, applied by the backend when it
+starts). Before it, copy the database once by hand, besides the copy the update script takes:
+
+```bash
+cp ./data/survey.db ./data/survey.db.before-pictures
+```
+
+Pictures are stored in the database, so it grows with them (uploads are shrunk to 1600 px and stored as WebP,
+usually 100-300 KB each).
+
+**Upload limit in the reverse proxy.** A photo can be up to 15 MB, so a request up to 16 MB must get through. The
+frontend container allows it already. In DSM, check the entry from "HTTPS at home" (**Control Panel → Login Portal →
+Advanced → Reverse Proxy → Edit**): it should not carry a body size limit below 16 MB (no custom header or
+nginx setting that limits it). Test it by choosing a photo of 10 MB or more at `https://umfragen.local.<domain>`:
+if it fails with "too big" although the photo is under 15 MB, something in front of the app cuts it off. Any other
+proxy in the way (for example the one of the tunnel) needs the same.
+
+**Reaching the internet.** Only "Get from link" in a picture slot needs the backend container to reach the internet
+(it fetches the picture from the address). Check it from the NAS:
+
+```bash
+docker exec <backend-container> python -c "import urllib.request; urllib.request.urlopen('https://example.org', timeout=5)"
+```
+
+No output means it works; a traceback means the container has no outside access (a firewall rule, or a Docker network
+without a route). Choosing a file, pasting a picture and "From my pictures" work without it.
+
 ### Rolling back an update
 
 If a new version misbehaves, go back to the previous one. First **disable the scheduled task**, otherwise the next

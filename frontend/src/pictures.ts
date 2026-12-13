@@ -59,3 +59,10 @@ export function pictureError(error: unknown, limits: PictureLimits): string {
         return i18n.t('errors.picture_too_big', { max: megabytes(limits.max_upload_bytes) });
     return errorMessage(error);
 }
+
+// "9.4 MB", or "512 KB" below 1 MB
+export function sizeText(bytes: number): string {
+    const mb = bytes / (1024 * 1024);
+    if (mb < 1) return i18n.t('pictures.sizeKb', { size: Math.max(1, Math.round(bytes / 1024)) });
+    return i18n.t('pictures.sizeMb', { size: mb.toLocaleString(i18n.language, { maximumFractionDigits: 1 }) });
+}

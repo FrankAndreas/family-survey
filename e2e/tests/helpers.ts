@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { expect, request as playwrightRequest, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 
@@ -150,3 +151,29 @@ export async function withTheme(page: Page, theme: string): Promise<void> {
 }
 
 export const personButton = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^(✓ )?${name}$`) });
+
+// A fixture picture (e2e/fixtures: generated, small)
+export const fixture = (name: string) => path.resolve(__dirname, '..', 'fixtures', name);
+
+// A picture into the person's collection, through the API; returns its id
+export async function uploadPicture(request: APIRequestContext, person: Person, file: string, label?: string): Promise<string> {
+    const response = await request.post(`${API}/pictures`, {
+        headers: { Authorization: `Bearer ${person.token}` },
+        multipart: { file: { name: file, mimeType: 'image/jpeg', buffer: fs.readFileSync(fixture(file)) }, ...(label === undefined ? {} : { label }) },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return (await response.json()).id;
+}
+
+// A picture survey started through the API: one pair of two fixture pictures; returns its id
+export async function startPictureSurvey(
+    request: APIRequestContext, author: Person, title: string, who: Person[],
+): Promise<string> {
+    const a = await uploadPicture(request, author, 'blue.jpg', 'Blue');
+    const b = await uploadPicture(request, author, 'yellow.jpg', 'Yellow');
+    const ids = [] as number[];
+    for (const p of who) ids.push(await surveyId(request, author, p.name));
+    return (await call<{ id: string }>(request, author, 'POST', '/surveys', {
+        title, kind: 'pictures', question: 'Which one do you like better?', pairs: [{ picture_a: a, picture_b: b, label_a: 'Blue', label_b: 'Yellow' }], participants: ids,
+    })).id;
+}

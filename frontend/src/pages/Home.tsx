@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { getHome, type HomeOut } from '../surveys';
-import { BUTTON, CARD, ERROR, PAGE } from '../ui';
+import { BUTTON, BUTTON_SECONDARY, CARD, ERROR, PAGE } from '../ui';
 
 // The status is a word and a sign, never only a colour
 const STATUS_SIGN = { new: '●', submitted: '✓', check: '!' } as const;
@@ -51,9 +51,14 @@ export function HomeLists({ home }: { home: HomeOut }) {
                     <h2 id="mine" className="text-lg font-semibold">
                         {t('home.mine')}
                     </h2>
-                    <Link to="/new" className={BUTTON}>
-                        {t('home.newSurvey')}
-                    </Link>
+                    <div className="flex flex-wrap gap-2">
+                        <Link to="/pictures" className={BUTTON_SECONDARY}>
+                            {t('pictures.mine')}
+                        </Link>
+                        <Link to="/new" className={BUTTON}>
+                            {t('home.newSurvey')}
+                        </Link>
+                    </div>
                 </div>
                 <ul>
                     {home.mine.map((s) => (

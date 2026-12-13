@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import Layout from './components/Layout';
 import Answer from './pages/Answer';
 import Home from './pages/Home';
+import MyPictures from './pages/MyPictures';
 import NoAccess from './pages/NoAccess';
 import Results from './pages/Results';
 import SurveyForm from './pages/SurveyForm';
@@ -31,6 +32,7 @@ const router = createBrowserRouter([
             { index: true, element: <Home /> },
             { path: 's/:id', element: <Answer /> },
             { path: 's/:id/results', element: <Results /> },
+            { path: 'pictures', element: <MyPictures /> },
             { path: 'new', element: <SurveyForm /> },
             { path: 's/:id/edit', element: <SurveyForm /> },
             { path: 's/:id/again', element: <SurveyForm /> },

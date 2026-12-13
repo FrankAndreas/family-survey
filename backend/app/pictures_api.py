@@ -134,7 +134,7 @@ def edit(
     if body.label is not None:
         picture.label = pictures.clean_label(body.label)
     if body.category is not None:
-        picture.category = pictures.normalise_category(db, viewer.user, body.category)
+        picture.category = pictures.normalise_category(db, viewer.user, body.category, picture.id)
     db.commit()
     return picture_out(db, picture)
 

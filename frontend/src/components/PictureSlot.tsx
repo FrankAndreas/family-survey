@@ -4,7 +4,6 @@ import { errorMessage } from '../api';
 import {
     megabytes,
     patchPicture,
-    pictureCategories,
     pictureError,
     pictureFromLink,
     pictureUrl,
@@ -14,6 +13,7 @@ import {
 } from '../pictures';
 import type { SlotValue } from '../surveyForm';
 import { BUTTON_SECONDARY, ERROR, INPUT } from '../ui';
+import CategoryInput from './CategoryInput';
 import PicturePicker from './PicturePicker';
 
 type Props = {
@@ -41,21 +41,23 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
     const [error, setError] = useState<string | null>(null);
     const [link, setLink] = useState('');
     const [picking, setPicking] = useState(false);
-    const [suggestions, setSuggestions] = useState<string[]>([]);
     const [fromRound, setFromRound] = useState(carried && value !== null);
     // The picture's label and category in the collection; null: not known (the picture came with the form)
     const saved = useRef<{ label: string | null; category: string | null }>({ label: null, category: null });
     // The newest value, for a save that finishes after more typing
     const latest = useRef(value);
+    // The newest onChange too: a request ends after the other slot of the pair may have changed the form
+    const latestChange = useRef(onChange);
     useEffect(() => {
         latest.current = value;
+        latestChange.current = onChange;
     });
 
     function take(picture: PictureOut) {
         saved.current = { label: picture.label, category: picture.category };
         setFromRound(false);
         setError(null);
-        onChange(asValue(picture));
+        latestChange.current(asValue(picture));
     }
 
     async function run(request: () => Promise<PictureOut>) {
@@ -102,7 +104,7 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
         try {
             const updated = await patchPicture(value!.pictureId, body);
             saved.current = { label: updated.label, category: updated.category };
-            if (latest.current) onChange(apply(updated));
+            if (latest.current) latestChange.current(apply(updated));
         } catch (e) {
             setError(errorMessage(e));
         }
@@ -119,14 +121,6 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
         if (category === saved.current.category || size(category) > limits.max_category) return;
         // The backend joins spellings ("ferien" to "Ferien"): the slot shows the one it answers with
         void save({ category }, (p) => ({ ...latest.current!, category: p.category }));
-    }
-
-    async function loadSuggestions() {
-        try {
-            setSuggestions((await pictureCategories()).categories.map((c) => c.name));
-        } catch {
-            setSuggestions([]);
-        }
     }
 
     const sideName = { side };
@@ -153,21 +147,13 @@ export default function PictureSlot({ value, onChange, limits, side, pairNumber,
                         onBlur={labelDone}
                     />
                     {!fromRound && (
-                        <input
-                            className={INPUT}
-                            aria-label={t('pictures.category', sideName)}
-                            list={`categories-${pairNumber}-${side}`}
+                        <CategoryInput
+                            label={t('pictures.category', sideName)}
                             value={value.category}
-                            onFocus={() => void loadSuggestions()}
-                            onChange={(e) => onChange({ ...value, category: e.target.value })}
+                            onChange={(category) => onChange({ ...value, category })}
                             onBlur={categoryDone}
                         />
                     )}
-                    <datalist id={`categories-${pairNumber}-${side}`}>
-                        {suggestions.map((name) => (
-                            <option key={name} value={name} />
-                        ))}
-                    </datalist>
                     {!locked && (
                         <button type="button" className={BUTTON_SECONDARY} onClick={() => onChange(null)}>
                             {t('pictures.change')}

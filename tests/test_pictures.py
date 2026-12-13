@@ -163,6 +163,20 @@ def test_category_joins_existing_spelling(w):
     assert patch(w, c["id"], "Lena", category="FERIEN").json()["category"] == "FERIEN"
 
 
+def test_recasing_the_only_picture_of_a_category_takes_the_new_spelling(w):
+    a = added(w, data=samples.jpeg(color=(1, 2, 3)))
+    patch(w, a["id"], category="ferien")
+    assert patch(w, a["id"], category="Ferien").json()["category"] == "Ferien"
+
+
+def test_recasing_one_of_two_pictures_keeps_the_first_spelling(w):
+    a = added(w, data=samples.jpeg(color=(1, 2, 3)))
+    b = added(w, data=samples.jpeg(color=(200, 200, 3)))
+    patch(w, a["id"], category="ferien")
+    patch(w, b["id"], category="ferien")
+    assert patch(w, b["id"], category="Ferien").json()["category"] == "ferien"
+
+
 def test_category_too_long(w):
     pid = added(w)["id"]
     r = patch(w, pid, category="x" * (limits.MAX_CATEGORY + 1))
