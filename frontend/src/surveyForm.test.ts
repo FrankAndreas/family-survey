@@ -22,6 +22,7 @@ const view: SurveyView = {
     author: person(1, 'Admin'),
     is_author: true,
     is_participant: false,
+    draft: false,
     round: {
         number: 1,
         opened_at: '2026-12-01T10:00:00Z',

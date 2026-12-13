@@ -42,7 +42,7 @@ describe('start page', () => {
     });
 
     it('shows an empty state with the new-survey button when both lists are empty', () => {
-        const html = show({ to_answer: [], mine: [] });
+        const html = show({ to_answer: [], mine: [], drafts: [] });
         expect(html).toContain('Noch keine Umfragen');
         expect(html).toContain('Neue Umfrage');
         expect(html).toContain('href="/new"');

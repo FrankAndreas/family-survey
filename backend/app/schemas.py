@@ -71,9 +71,20 @@ class Mine(BaseModel):
     total: int
 
 
+class DraftRow(BaseModel):
+    id: str
+    # "" while it has none (the page shows "Untitled")
+    title: str
+    kind: SurveyKind
+    # How many entries or pairs it has so far
+    size: int
+
+
 class HomeOut(BaseModel):
     to_answer: list[ToAnswer]
     mine: list[Mine]
+    # The viewer's own drafts, newest first
+    drafts: list[DraftRow]
 
 
 class RoundItemOut(BaseModel):
@@ -93,7 +104,8 @@ class RoundItemOut(BaseModel):
 
 class RoundView(BaseModel):
     number: int
-    opened_at: datetime
+    # None: a draft, not sent yet
+    opened_at: datetime | None
     closed_at: datetime | None
     items: list[RoundItemOut]
 
@@ -115,6 +127,8 @@ class SurveyView(BaseModel):
     author: PersonOut
     is_author: bool
     is_participant: bool
+    # Not sent yet: only its author ever sees it
+    draft: bool
     round: RoundView
     my_answers: dict[int, AnswerValue] | None
     my_submitted_at: datetime | None
@@ -131,6 +145,28 @@ class PairIn(BaseModel):
     picture_b: str
     label_a: str = ""
     label_b: str = ""
+
+
+class DraftPairIn(BaseModel):
+    # Ids of pictures in the author's collection; a draft's pair may lack one for now
+    picture_a: str | None = None
+    picture_b: str | None = None
+    label_a: str = ""
+    label_b: str = ""
+
+
+class DraftIn(BaseModel):
+    """A draft's whole content as the form has it; only the limits are checked until it is sent."""
+
+    title: str = ""
+    kind: SurveyKind = SurveyKind.YES_NO
+    items: list[str] = []
+    question: str | None = None
+    pairs: list[DraftPairIn] = []
+
+
+class SendIn(BaseModel):
+    participants: list[int]
 
 
 class SurveyIn(BaseModel):

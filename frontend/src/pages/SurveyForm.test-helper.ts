@@ -18,6 +18,7 @@ export const open: SurveyView = {
     author: by(1),
     is_author: true,
     is_participant: false,
+    draft: false,
     round: {
         number: 1,
         opened_at: '2026-12-01T10:00:00Z',

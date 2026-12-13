@@ -38,12 +38,13 @@ class ItemText:
 
 @dataclass
 class Pair:
-    """A pair of a picture survey: two of the author's pictures (ids) with the labels shown under them."""
+    """A pair of a picture survey: two of the author's pictures (ids) with the labels shown under them. Only a draft's
+    pair may lack a picture (None) for now."""
 
     # None: a new pair; otherwise the pair of this survey it continues (send again)
     item_id: int | None
-    picture_a: str
-    picture_b: str
+    picture_a: str | None
+    picture_b: str | None
     label_a: str
     label_b: str
 
@@ -115,7 +116,7 @@ def _clean_pairs(db: Session, author: User, question: str | None, pairs: list[Pa
         raise Refused("too_many_pairs", max=MAX_PAIRS)
     cleaned, seen = [], set()
     for pair in pairs:
-        if not pair.picture_a.strip() or not pair.picture_b.strip():
+        if not (pair.picture_a or "").strip() or not (pair.picture_b or "").strip():
             raise Refused("pair_incomplete")
         label_a, label_b = pictures.clean_label(pair.label_a), pictures.clean_label(pair.label_b)
         a, b = _own_picture(db, author, pair.picture_a), _own_picture(db, author, pair.picture_b)
@@ -162,8 +163,15 @@ def current_round(survey: Survey) -> Round:
     return survey.rounds[-1]
 
 
+def is_draft(survey: Survey) -> bool:
+    """Not sent yet: its only round has no opening date (and no participants)."""
+    return survey.rounds[0].opened_at is None
+
+
 def _open_round(survey: Survey) -> Round:
     rnd = current_round(survey)
+    if rnd.opened_at is None:
+        raise Conflict("not_sent_yet")
     if rnd.closed_at is not None:
         raise Conflict("round_closed")
     return rnd
@@ -189,16 +197,8 @@ def create_survey(
 ) -> Survey:
     """items for a yes/no survey, question and pairs for a picture survey; the other kind's are refused."""
     kind = SurveyKind(kind)
-    _only_own_kind(kind, items, question, pairs)
-    if kind == SurveyKind.PICTURES:
-        title, _ = _clean(title, None)
-        question, pairs = _clean_pairs(db, author, question, pairs or [])
-    else:
-        title, items = _clean(title, items)
-        question = None
-    if not participant_ids:
-        raise Refused("participants_missing")
-    people = _people(db, participant_ids)
+    title, items, question, pairs = _checked_content(db, author, kind, title, items, question, pairs)
+    people = _checked_people(db, participant_ids)
     now = timeutil.utcnow()
     survey = Survey(author_id=author.id, title=title, kind=kind, question=question, created_at=now)
     rnd = Round(number=1, opened_at=now)
@@ -211,6 +211,132 @@ def create_survey(
     else:
         for position, text in enumerate(items):
             rnd.items.append(RoundItem(item_id=_new_item(db, survey), position=position, text=text))
+    rnd.participants.extend(RoundParticipant(user_id=p.id) for p in people)
+    db.flush()
+    return survey
+
+
+def _checked_content(
+    db: Session,
+    author: User,
+    kind: SurveyKind,
+    title: str,
+    items: list[str] | None,
+    question: str | None,
+    pairs: list[Pair] | None,
+) -> tuple[str, list[str], str | None, list[Pair]]:
+    """What a survey must have to be sent (create and sending a draft), cleaned: title, items, question, pairs."""
+    _only_own_kind(kind, items, question, pairs)
+    if kind == SurveyKind.PICTURES:
+        title, _ = _clean(title, None)
+        question, pairs = _clean_pairs(db, author, question, pairs or [])
+        return title, [], question, pairs
+    title, items = _clean(title, items)
+    return title, items, None, []
+
+
+def _checked_people(db: Session, participant_ids: Sequence[int]) -> list[User]:
+    if not participant_ids:
+        raise Refused("participants_missing")
+    return _people(db, participant_ids)
+
+
+def _draft_content(
+    db: Session, author: User, kind: SurveyKind, title: str, items: list[str], question: str | None, pairs: list[Pair]
+) -> tuple[str, list[str], str | None, list[Pair]]:
+    """A draft's content, cleaned: only the limits apply (and pictures must be the author's own); what is missing is
+    checked when sending. Blank entries and pairs without any picture are the form's empty rows: dropped."""
+    _only_own_kind(kind, items, question, pairs)
+    title = (title or "").strip()
+    if len(title) > MAX_TITLE:
+        raise Refused("title_too_long", max=MAX_TITLE)
+    if kind == SurveyKind.PICTURES:
+        question = (question or "").strip()
+        if len(question) > MAX_QUESTION:
+            raise Refused("question_too_long", max=MAX_QUESTION)
+        kept = [p for p in pairs if (p.picture_a or "").strip() or (p.picture_b or "").strip()]
+        if len(kept) > MAX_PAIRS:
+            raise Refused("too_many_pairs", max=MAX_PAIRS)
+        cleaned = []
+        for p in kept:
+            a = _own_picture(db, author, p.picture_a) if (p.picture_a or "").strip() else None
+            b = _own_picture(db, author, p.picture_b) if (p.picture_b or "").strip() else None
+            cleaned.append(Pair(None, a, b, pictures.clean_label(p.label_a), pictures.clean_label(p.label_b)))
+        return title, [], question, cleaned
+    texts = [t.strip() for t in items if t.strip()]
+    if len(texts) > MAX_ITEMS:
+        raise Refused("too_many_items", max=MAX_ITEMS)
+    if any(len(t) > MAX_ITEM for t in texts):
+        raise Refused("item_too_long", max=MAX_ITEM)
+    if len({t.casefold() for t in texts}) != len(texts):
+        raise Refused("items_duplicate")
+    return title, texts, None, []
+
+
+def save_draft(
+    db: Session,
+    author: User,
+    survey: Survey | None,
+    *,
+    kind: str,
+    title: str,
+    items: list[str],
+    question: str | None,
+    pairs: list[Pair],
+) -> Survey:
+    """A new draft (survey None), or the draft's whole content replaced: its kind may change too. A sent survey is
+    refused."""
+    kind = SurveyKind(kind)
+    if survey is not None and not is_draft(survey):
+        raise Conflict("already_sent")
+    title, items, question, pairs = _draft_content(db, author, kind, title, items, question, pairs)
+    if survey is None:
+        survey = Survey(author_id=author.id, title=title, kind=kind, question=question, created_at=timeutil.utcnow())
+        survey.rounds.append(Round(number=1, opened_at=None))
+        db.add(survey)
+        db.flush()
+    else:
+        survey.title, survey.kind, survey.question = title, kind, question
+        # No answers can hang on a draft's entries: they start afresh
+        survey.rounds[0].items.clear()
+        db.flush()
+        survey.items.clear()
+        db.flush()
+    rnd = survey.rounds[0]
+    if kind == SurveyKind.PICTURES:
+        for position, pair in enumerate(pairs):
+            rnd.items.append(_pair_item(_new_item(db, survey), position, pair))
+    else:
+        for position, text in enumerate(items):
+            rnd.items.append(RoundItem(item_id=_new_item(db, survey), position=position, text=text))
+    db.flush()
+    return survey
+
+
+def send_draft(db: Session, survey: Survey, participant_ids: Sequence[int]) -> Survey:
+    """The draft as a survey: checked as create_survey checks, then round 1 opens for the people. A refusal changes
+    nothing."""
+    if not is_draft(survey):
+        raise Conflict("already_sent")
+    rnd = survey.rounds[0]
+    stored = [Pair(ri.item_id, ri.picture_a_id, ri.picture_b_id, ri.label_a or "", ri.label_b or "") for ri in rnd.items]
+    is_pictures = survey.kind == SurveyKind.PICTURES
+    title, items, question, _ = _checked_content(
+        db,
+        survey.author,
+        survey.kind,
+        survey.title,
+        None if is_pictures else [ri.text for ri in rnd.items],
+        survey.question if is_pictures else None,
+        stored if is_pictures else None,
+    )
+    people = _checked_people(db, participant_ids)
+    now = timeutil.utcnow()
+    survey.title, survey.question, survey.created_at = title, question, now
+    if not is_pictures:
+        for ri, text in zip(rnd.items, items):
+            ri.text = text
+    rnd.opened_at = now
     rnd.participants.extend(RoundParticipant(user_id=p.id) for p in people)
     db.flush()
     return survey
@@ -325,6 +451,8 @@ def send_again(
     """items for a yes/no survey, question and pairs for a picture survey. A pair keeps its item (its row in the
     comparison) only while its two pictures stay the same, A and B in place; otherwise it starts a new one."""
     last = current_round(survey)
+    if is_draft(survey):
+        raise Conflict("not_sent_yet")
     if last.closed_at is None:
         raise Conflict("round_open")
     is_pictures = survey.kind == SurveyKind.PICTURES

@@ -41,9 +41,13 @@ def home(viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(g
         if rnd.closed_at is None and any(p.user_id == viewer.id for p in rnd.participants):
             to_answer.append((rnd.opened_at, survey, rnd))
     to_answer.sort(key=lambda t: t[0], reverse=True)
-    mine = []
+    mine, drafts = [], []
     for survey in db.query(Survey).filter(Survey.author_id == viewer.id):
-        mine.append((survey, surveys.current_round(survey)))
+        if surveys.is_draft(survey):
+            drafts.append(survey)
+        else:
+            mine.append((survey, surveys.current_round(survey)))
+    drafts.sort(key=lambda s: s.created_at, reverse=True)
     # Open ones first, then by the last time a round was opened
     mine.sort(key=lambda t: (t[1].closed_at is None, t[1].opened_at), reverse=True)
     return schemas.HomeOut(
@@ -63,6 +67,10 @@ def home(viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(g
                 total=_total(r),
             )
             for s, r in mine
+        ],
+        drafts=[
+            schemas.DraftRow(id=s.id, title=s.title, kind=s.kind, size=len(surveys.current_round(s).items))
+            for s in drafts
         ],
     )
 
@@ -99,6 +107,7 @@ def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyVie
         author=person(survey.author),
         is_author=is_author,
         is_participant=is_participant,
+        draft=surveys.is_draft(survey),
         round=schemas.RoundView(
             number=rnd.number,
             opened_at=rnd.opened_at,
@@ -137,6 +146,38 @@ def create(body: schemas.SurveyIn, viewer: auth.Viewer = Depends(auth.get_viewer
     )
     db.commit()
     return schemas.CreatedOut(id=survey.id)
+
+
+def _draft_args(body: schemas.DraftIn) -> dict:
+    pairs = [Pair(None, p.picture_a, p.picture_b, p.label_a, p.label_b) for p in body.pairs]
+    return {"kind": body.kind, "title": body.title, "items": body.items, "question": body.question, "pairs": pairs}
+
+
+@router.post("/drafts", response_model=schemas.CreatedOut, status_code=201)
+def new_draft(body: schemas.DraftIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
+    survey = surveys.save_draft(db, viewer.user, None, **_draft_args(body))
+    db.commit()
+    return schemas.CreatedOut(id=survey.id)
+
+
+@router.put("/drafts/{survey_id}", response_model=schemas.SurveyView)
+def save_draft(
+    survey_id: str, body: schemas.DraftIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)
+):
+    survey = visibility.load_as_author(db, survey_id, viewer)
+    surveys.save_draft(db, viewer.user, survey, **_draft_args(body))
+    db.commit()
+    return _view(db, survey, viewer)
+
+
+@router.post("/drafts/{survey_id}/send", response_model=schemas.SurveyView)
+def send_draft(
+    survey_id: str, body: schemas.SendIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)
+):
+    survey = visibility.load_as_author(db, survey_id, viewer)
+    surveys.send_draft(db, survey, body.participants)
+    db.commit()
+    return _view(db, survey, viewer)
 
 
 @router.patch("/surveys/{survey_id}/round", response_model=schemas.SurveyView)
@@ -221,6 +262,8 @@ def delete(
 @router.get("/surveys/{survey_id}/results", response_model=schemas.ResultsOut)
 def results(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
     survey = visibility.load_as_author(db, survey_id, viewer)
+    if surveys.is_draft(survey):
+        raise Conflict("not_sent_yet")
     rounds = []
     for rnd in survey.rounds:
         by_id = {u.user_id: u.user for u in rnd.participants}

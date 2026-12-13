@@ -13,7 +13,7 @@ def _migrated(tmp_path):
 def test_fresh_database_upgrades_to_head(tmp_path):
     engine = _migrated(tmp_path)
     assert {"users", "alembic_version"} <= set(inspect(engine).get_table_names())
-    assert database_setup.HEAD == "0003"
+    assert database_setup.HEAD == "0004"
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == database_setup.HEAD
 
@@ -69,3 +69,25 @@ def test_0002_keeps_existing_surveys_as_yes_no(tmp_path):
             ("Zoo", None, None, None, None)
         ]
         assert run("PRAGMA foreign_key_check").all() == []
+
+
+def test_0004_keeps_rounds_as_they_were(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path}/m.db")
+    database_setup.run(engine, command.upgrade, "0003")
+    with engine.begin() as conn:
+        run = conn.exec_driver_sql
+        run("INSERT INTO users (id, hub_id, name, name_key, role, is_active, created_at) "
+            "VALUES (1, 1, 'Admin', 'admin', 'PARENT', 1, '2026-10-30 12:00:00')")
+        for sid, closed in (("a" * 8 + "-0000-4000-8000-" + "0" * 12, None), ("b" * 8 + "-0000-4000-8000-" + "0" * 12,
+                                                                                "2026-11-02 08:00:00")):
+            run("INSERT INTO surveys (id, author_id, title, kind, created_at) "
+                f"VALUES ('{sid}', 1, 'Ausflug', 'yes_no', '2026-10-30 12:00:00')")
+            run("INSERT INTO rounds (survey_id, number, opened_at, closed_at) VALUES (?, 1, '2026-11-01 09:00:00', ?)",
+                (sid, closed))
+
+    database_setup.setup(engine)
+
+    with engine.connect() as conn:
+        rows = conn.exec_driver_sql("SELECT opened_at, closed_at FROM rounds ORDER BY survey_id").all()
+    assert rows == [("2026-11-01 09:00:00", None), ("2026-11-01 09:00:00", "2026-11-02 08:00:00")]
+    assert {c["name"]: c["nullable"] for c in inspect(engine).get_columns("rounds")}["opened_at"] is True
