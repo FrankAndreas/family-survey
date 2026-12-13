@@ -11,6 +11,8 @@ from .surveys import ItemText
 
 router = APIRouter(tags=["surveys"])
 
+SCHEMA_ID = "family-survey/survey-import/v1"
+
 
 def person(user: User) -> schemas.PersonOut:
     return schemas.PersonOut(id=user.id, name=user.name, color=user.color)
@@ -215,3 +217,16 @@ def results(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: 
             )
         )
     return schemas.ResultsOut(rounds=rounds)
+
+
+@router.get("/survey-schema")
+def survey_schema(response: Response, _viewer: auth.Viewer = Depends(auth.get_viewer)) -> dict:
+    """The import format as JSON Schema, generated from schemas.SurveyImport: nobody writes it by hand, so it can't
+    disagree with the limits. The page reads its limits from here, and copies it for the family chat's AI."""
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": SCHEMA_ID,
+        **schemas.SurveyImport.model_json_schema(),
+        "title": "Family survey import",
+    }

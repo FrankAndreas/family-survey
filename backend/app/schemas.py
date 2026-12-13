@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+
+from .limits import MAX_ITEM, MAX_ITEMS, MAX_TITLE, MIN_ITEMS
 
 from .models import AnswerValue, UserRole
 
@@ -105,6 +107,35 @@ class SurveyIn(BaseModel):
     title: str
     items: list[str]
     participants: list[int]
+
+
+class SurveyImport(BaseModel):
+    """A new survey as an AI writes it after a chat (served as JSON Schema at /api/survey-schema). The descriptions
+    are for that AI reader, so they are English; the survey's own texts stay in the family's language. Every field of
+    SurveyIn is here too (tests/test_survey_schema.py), participants as names instead of the app's ids."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "description": (
+                "One family survey. Answer with exactly one JSON object matching this schema and nothing else. "
+                "Each item is one option or question that every participant answers with yes, maybe or no. "
+                "Write the texts in the language of the conversation. Items must differ from each other "
+                "(ignoring upper and lower case) and must not be blank."
+            )
+        },
+    )
+
+    title: str = Field(min_length=1, max_length=MAX_TITLE, description="Short title of the survey.")
+    items: list[Annotated[str, Field(min_length=1, max_length=MAX_ITEM)]] = Field(
+        min_length=MIN_ITEMS,
+        max_length=MAX_ITEMS,
+        description="The options or questions, one per entry, each answered yes / maybe / no.",
+    )
+    participants: list[str] = Field(
+        default=[],
+        description="First names of the family members who should answer. Optional; leave empty if unknown.",
+    )
 
 
 class CreatedOut(BaseModel):

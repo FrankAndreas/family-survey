@@ -6,11 +6,9 @@ from sqlalchemy.orm import Session
 
 from . import timeutil
 from .errors import Conflict, NotFound, Refused
+from .limits import MAX_ITEM, MAX_ITEMS, MAX_TITLE
 from .models import Answer, AnswerValue, Item, Round, RoundItem, RoundParticipant, Submission, Survey, User
 
-MAX_TITLE = 120
-MAX_ITEM = 200
-MAX_ITEMS = 30
 
 
 @dataclass
