@@ -261,7 +261,7 @@ export default function SurveyForm() {
                                 limits={pictureLimits}
                                 locked={mode === 'edit'}
                                 answeredAfterChange={labelsChangedFor}
-                                onChange={(pairs) => setState({ ...state, pairs })}
+                                onChange={(pairs) => setState((current) => ({ ...current!, pairs }))}
                             />
                         )}
                     </fieldset>

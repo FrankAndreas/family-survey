@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { answerAll, login, newPerson, startSurvey, withTheme } from './helpers';
+import { answerAll, login, newPerson, startPictureSurvey, startSurvey, withTheme } from './helpers';
 
 async function noViolations(page: Page, state: string) {
     const { violations } = await new AxeBuilder({ page })
@@ -44,5 +44,20 @@ for (const theme of ['aurora', 'light', 'pastel']) test(`no serious accessibilit
     await page.getByRole('button', { name: 'Submit' }).click();
     await expect(page.getByRole('status')).toContainText('Submitted.');
     await noViolations(page, 'answer submitted');
+
+    // The answer page of a picture survey, and "Meine Bilder"
+    const pictureSurvey = await startPictureSurvey(request, author, 'Colours', [second]);
+    await page.goto(`/s/${pictureSurvey}`);
+    await expect(page.getByRole('heading', { name: 'Colours' })).toBeVisible();
+    await expect(page.getByRole('radiogroup')).toBeVisible();
+    await noViolations(page, 'picture answer');
+    await page.getByRole('radio').first().click();
+    await noViolations(page, 'picture answer chosen');
+    await login(page, author.name);
+    await page.goto('/pictures');
+    await expect(page.getByRole('heading', { name: 'My pictures' })).toBeVisible();
+    await page.getByRole('button', { name: 'Blue' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await noViolations(page, 'my pictures');
     expect(errors).toEqual([]);
 });

@@ -13,3 +13,8 @@ export const nameless = picture('p-nameless', '');
 // Labels typed in the tests
 export const KATZE = 'Katze';
 export const MEER = 'Meer';
+
+// A picture used by surveys (the page shows "in N Umfragen" and cannot delete it)
+export const used = (id: string, label: string, uses: number) => ({ ...picture(id, label, 'Ferien'), uses });
+export const PASTA = 'Pasta';
+export const ESSEN = 'Essen';

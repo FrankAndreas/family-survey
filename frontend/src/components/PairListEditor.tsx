@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PictureLimits } from '../pictures';
 import { newPair, type FormPair } from '../surveyForm';
@@ -19,7 +20,16 @@ const SMALL = `${BUTTON_SECONDARY} !px-3 min-h-11`;
 // The pairs of a picture survey: a row of two slots each, with the buttons to move and remove it
 export default function PairListEditor({ pairs, onChange, limits, locked = false, answeredAfterChange }: Props) {
     const { t } = useTranslation();
-    const set = (key: string, patch: Partial<FormPair>) => onChange(pairs.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+    // The newest pairs, also between two changes before the next render (two pictures of a pair can arrive together)
+    const latest = useRef(pairs);
+    useEffect(() => {
+        latest.current = pairs;
+    });
+    const change = (next: FormPair[]) => {
+        latest.current = next;
+        onChange(next);
+    };
+    const set = (key: string, patch: Partial<FormPair>) => change(latest.current.map((p) => (p.key === key ? { ...p, ...patch } : p)));
     const move = (from: number, by: number) => {
         const next = [...pairs];
         [next[from], next[from + by]] = [next[from + by], next[from]];

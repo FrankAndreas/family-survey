@@ -57,6 +57,24 @@ const paste = (target: HTMLElement, files: File[]) =>
     fireEvent.paste(target, { clipboardData: { items: files.map((f) => ({ kind: 'file', type: f.type, getAsFile: () => f })), files } });
 
 describe('PictureSlot', () => {
+    it('a picture that arrives after the page changed meanwhile goes to the newest onChange', async () => {
+        const user = userEvent.setup();
+        let arrive: (p: pictures.PictureOut) => void = () => undefined;
+        uploadPicture.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+        const first = vi.fn();
+        const second = vi.fn();
+        const slot = (change: typeof first) => (
+            <PictureSlot value={null} onChange={change} limits={PICTURE_LIMITS} side="A" pairNumber={1} />
+        );
+        const { rerender } = render(slot(first));
+        await user.upload(screen.getByLabelText('Datei wählen'), png());
+        // The other slot of the pair delivered its picture first, so the form (and onChange) is new
+        rerender(slot(second));
+        arrive(strand);
+        await waitFor(() => expect(second).toHaveBeenCalledWith(asSlot(strand)));
+        expect(first).not.toHaveBeenCalled();
+    });
+
     it('a chosen file uploads without a label and shows the picture with its label', async () => {
         const user = userEvent.setup();
         uploadPicture.mockResolvedValue(strand);

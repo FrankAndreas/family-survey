@@ -3,7 +3,7 @@ import axios from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 import api from './api';
 import i18n from './i18n';
-import { megabytes, pictureError, pictureUrl, uploadPicture } from './pictures';
+import { megabytes, pictureError, sizeText, pictureUrl, uploadPicture } from './pictures';
 import { PICTURE_LIMITS } from './pictures.test-helper';
 
 const failure = (status: number, data: unknown) =>
@@ -40,5 +40,11 @@ describe('pictureError', () => {
         expect(pictureError(failure(422, { detail: 'link_not_allowed' }), PICTURE_LIMITS)).toBe(i18n.t('errors.link_not_allowed'));
     });
 
+    it('sizeText: MB with one decimal, KB below 1 MB', async () => {
+        await i18n.changeLanguage('en');
+        expect(sizeText(9 * 1024 * 1024)).toBe('9 MB');
+        expect(sizeText(9.44 * 1024 * 1024)).toBe('9.4 MB');
+        expect(sizeText(512 * 1024)).toBe('512 KB');
+    });
     it('megabytes', () => expect(megabytes(15 * 1024 * 1024)).toBe(15));
 });

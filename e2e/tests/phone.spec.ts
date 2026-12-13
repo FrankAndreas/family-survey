@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answerAll, call, login, newPerson, startSurvey } from './helpers';
+import { answerAll, call, login, newPerson, startPictureSurvey, startSurvey } from './helpers';
 
 // Nothing is wider than the screen
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -18,8 +18,17 @@ test('the pages fit the phone', async ({ page, request }) => {
     expect(await page.evaluate(sideways)).toBeLessThanOrEqual(0);
     await answerAll(request, lena, id);
 
+    // A picture survey: the answer page with two pictures side by side, and "Meine Bilder"
+    const colours = await startPictureSurvey(request, author, 'Colours', [lena]);
+    await page.goto(`/s/${colours}`);
+    await expect(page.getByRole('radio')).toHaveCount(2);
+    expect(await page.evaluate(sideways)).toBeLessThanOrEqual(0);
+
     // The author: results with the table, and the form
     errors.push(...await login(page, author.name));
+    await page.goto('/pictures');
+    await expect(page.getByRole('button', { name: 'Blue' })).toBeVisible();
+    expect(await page.evaluate(sideways)).toBeLessThanOrEqual(0);
     await page.goto(`/s/${id}/results`);
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('link', { name: 'Send again' }).click();

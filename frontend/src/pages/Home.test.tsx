@@ -37,6 +37,8 @@ describe('start page', () => {
         expect(html).toContain('offen');
         expect(html).toContain('geschlossen');
         expect(html).toContain('href="/s/m1/results"');
+        expect(html).toContain('href="/pictures"');
+        expect(html).toContain('Meine Bilder');
     });
 
     it('shows an empty state with the new-survey button when both lists are empty', () => {

@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
-import { PICTURE_LIMITS } from '../pictures.test-helper';
+import * as pictures from '../pictures';
+import { berge, PICTURE_LIMITS, strand } from '../pictures.test-helper';
 import type { FormPair } from '../surveyForm';
 import PairListEditor from './PairListEditor';
 
-vi.mock('../pictures', async (original) => ({ ...(await original<typeof import('../pictures')>()), pictureCategories: vi.fn() }));
+vi.mock('../pictures', async (original) => ({ ...(await original<typeof import('../pictures')>()), pictureCategories: vi.fn(), uploadPicture: vi.fn() }));
 beforeAll(() => i18n.changeLanguage('de'));
 
 const filled = (key: string, id: string) => ({ key, itemId: null, a: { pictureId: id, label: id, category: '' }, b: null });
@@ -19,6 +20,22 @@ function Harness({ start, max = PICTURE_LIMITS.max_pairs, locked = false }: { st
 const first = (): FormPair[] => [filled('k1', 'eins'), filled('k2', 'zwei')];
 
 describe('PairListEditor', () => {
+    it('both pictures of a pair arriving together are both kept', async () => {
+        const user = userEvent.setup();
+        const arrivals: ((p: pictures.PictureOut) => void)[] = [];
+        vi.mocked(pictures.uploadPicture).mockImplementation(() => new Promise((resolve) => arrivals.push(resolve)));
+        render(<Harness start={[{ key: 'k1', itemId: null, a: null, b: null }]} />);
+        const [a, b] = screen.getAllByLabelText('Datei wählen');
+        await user.upload(a, new File(['x'], 'a.png', { type: 'image/png' }));
+        await user.upload(b, new File(['x'], 'b.png', { type: 'image/png' }));
+        await act(async () => {
+            arrivals[0](strand);
+            arrivals[1](berge);
+        });
+        expect(screen.getByLabelText('Beschriftung A')).toHaveValue(strand.label);
+        expect(screen.getByLabelText('Beschriftung B')).toHaveValue(berge.label);
+    });
+
     it('adds a pair, removes one and moves one', async () => {
         const user = userEvent.setup();
         render(<Harness start={first()} />);

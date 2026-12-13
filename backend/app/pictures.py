@@ -103,17 +103,21 @@ def add(db: Session, owner: User, data: bytes, label: str = "") -> Picture:
     return picture
 
 
-def normalise_category(db: Session, owner: User, raw: str) -> str:
+def normalise_category(db: Session, owner: User, raw: str, except_picture_id: str | None = None) -> str:
     """Trimmed; one of the owner's existing categories when it matches regardless of case (the first spelling used
-    wins); "" for none. Compared in Python, as SQLite's lower() knows only ASCII (Ä, ß)."""
+    wins); "" for none. The picture being edited (except_picture_id) is left out of the lookup, so a category only
+    it holds takes the new spelling. Compared in Python, as SQLite's lower() knows only ASCII (Ä, ß)."""
     category = raw.strip()
     if len(category) > MAX_CATEGORY:
         raise Refused("category_too_long", max=MAX_CATEGORY)
     if not category:
         return ""
+    others = Picture.owner_id == owner.id
+    if except_picture_id is not None:
+        others = others & (Picture.id != except_picture_id)
     existing = db.scalars(
         select(Picture.category)
-        .where(Picture.owner_id == owner.id, Picture.category != "")
+        .where(others, Picture.category != "")
         .group_by(Picture.category)
         .order_by(func.min(Picture.created_at))
     )

@@ -17,6 +17,9 @@ default, English per person.
 - **Import from the family chat**: "Copy for the AI" puts instructions and the JSON Schema (served at
   `/api/survey-schema`, generated from the backend's limits) on the clipboard; paste the AI's answer into "Import
   JSON" and the new survey's form is filled to check and save. The schema can also be downloaded.
+- **Picture surveys**: compare pairs of pictures ("which do you like better?", up to 20 pairs): pictures come from a
+  file, the clipboard, a link or the person's own collection; everyone taps the one they prefer, and the results show
+  a count per pair. "My pictures" (link on the start page) holds the collection with labels, categories and search.
 - Phone first: big buttons, the comparison table scrolls sideways with the item column fixed, three themes, German and English per person.
 
 The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-family-survey-design.md).
