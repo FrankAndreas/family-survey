@@ -18,6 +18,18 @@ jobs:
       # The tests run the API in-process against a temporary SQLite database (see tests/conftest.py)
       - run: pytest
 
+  # The Go backend (backend-go/): vet and tests run in the dev image, the same one scripts/go-dev.sh builds locally
+  backend-go:
+    name: Go backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t family-survey-go-dev -f backend-go/dev.Dockerfile backend-go
+      - run: |
+          docker run --rm -v "$PWD":/src -w /src/backend-go \
+            -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
+            family-survey-go-dev sh -c 'go vet ./... && go test ./...'
+
   frontend:
     name: Frontend lint, type-check and build
     runs-on: ubuntu-latest
