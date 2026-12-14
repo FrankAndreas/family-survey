@@ -175,7 +175,7 @@ func formError(err error) error {
 	return apierr.New(http.StatusBadRequest, "There was an error parsing the body", nil)
 }
 
-func (s *server) pictureOut(ctx context.Context, d *surveys.DB, p q.Picture) (PictureOut, error) {
+func (s *server) pictureOut(ctx context.Context, d *surveys.DB, p pictures.Meta) (PictureOut, error) {
 	uses, err := pictures.Uses(ctx, d.Queries, p.ID)
 	return PictureOut{ID: p.ID, Label: p.Label, Category: p.Category, Width: int(p.Width), Height: int(p.Height), Uses: uses}, err
 }
@@ -372,9 +372,14 @@ func (s *server) registerPictures() {
 		out := &pictureBytes{ContentType: "image/webp", CacheControl: cacheControl}
 		err = s.inTx(ctx, func(d *surveys.DB) error {
 			p, err := visibility.CanSeePicture(ctx, d, in.PictureID, auth.ViewerFrom(ctx))
-			out.Body = p.Content
+			if err != nil {
+				return err
+			}
+			// Only the blob that is served is read
 			if thumb {
-				out.Body = p.Thumb
+				out.Body, err = d.PictureThumb(ctx, p.ID)
+			} else {
+				out.Body, err = d.PictureContent(ctx, p.ID)
 			}
 			return err
 		})

@@ -119,8 +119,16 @@ WHERE r.survey_id != ? AND (ri.picture_a_id IS NOT NULL OR ri.picture_b_id IS NO
 SELECT count(DISTINCT r.survey_id) FROM round_items ri JOIN rounds r ON r.id = ri.round_id
 WHERE ri.picture_a_id = sqlc.arg(picture_id) OR ri.picture_b_id = sqlc.arg(picture_id);
 
+-- A picture without its bytes (two WebP blobs a request would hold in memory for nothing); the bytes have their own
+-- queries below.
 -- name: PictureByID :one
-SELECT * FROM pictures WHERE id = ?;
+SELECT id, owner_id, label, category, created_at, sha256, width, height FROM pictures WHERE id = ?;
+
+-- name: PictureThumb :one
+SELECT thumb FROM pictures WHERE id = ?;
+
+-- name: PictureContent :one
+SELECT content FROM pictures WHERE id = ?;
 
 -- name: DeletePicture :exec
 DELETE FROM pictures WHERE id = ?;

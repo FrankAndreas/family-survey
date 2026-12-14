@@ -445,12 +445,25 @@ func (q *Queries) PictureAskedOf(ctx context.Context, arg PictureAskedOfParams) 
 }
 
 const pictureByID = `-- name: PictureByID :one
-SELECT id, owner_id, label, category, created_at, sha256, content, thumb, width, height FROM pictures WHERE id = ?
+SELECT id, owner_id, label, category, created_at, sha256, width, height FROM pictures WHERE id = ?
 `
 
-func (q *Queries) PictureByID(ctx context.Context, id string) (Picture, error) {
+type PictureByIDRow struct {
+	ID        string
+	OwnerID   int64
+	Label     string
+	Category  string
+	CreatedAt db.Time
+	Sha256    string
+	Width     int64
+	Height    int64
+}
+
+// A picture without its bytes (two WebP blobs a request would hold in memory for nothing); the bytes have their own
+// queries below.
+func (q *Queries) PictureByID(ctx context.Context, id string) (PictureByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, pictureByID, id)
-	var i Picture
+	var i PictureByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
@@ -458,12 +471,21 @@ func (q *Queries) PictureByID(ctx context.Context, id string) (Picture, error) {
 		&i.Category,
 		&i.CreatedAt,
 		&i.Sha256,
-		&i.Content,
-		&i.Thumb,
 		&i.Width,
 		&i.Height,
 	)
 	return i, err
+}
+
+const pictureContent = `-- name: PictureContent :one
+SELECT content FROM pictures WHERE id = ?
+`
+
+func (q *Queries) PictureContent(ctx context.Context, id string) ([]byte, error) {
+	row := q.db.QueryRowContext(ctx, pictureContent, id)
+	var content []byte
+	err := row.Scan(&content)
+	return content, err
 }
 
 const pictureOwner = `-- name: PictureOwner :one
@@ -475,6 +497,17 @@ func (q *Queries) PictureOwner(ctx context.Context, id string) (int64, error) {
 	var owner_id int64
 	err := row.Scan(&owner_id)
 	return owner_id, err
+}
+
+const pictureThumb = `-- name: PictureThumb :one
+SELECT thumb FROM pictures WHERE id = ?
+`
+
+func (q *Queries) PictureThumb(ctx context.Context, id string) ([]byte, error) {
+	row := q.db.QueryRowContext(ctx, pictureThumb, id)
+	var thumb []byte
+	err := row.Scan(&thumb)
+	return thumb, err
 }
 
 const pictureUses = `-- name: PictureUses :one

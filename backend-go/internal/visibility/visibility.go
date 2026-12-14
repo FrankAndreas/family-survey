@@ -14,6 +14,7 @@ import (
 	"github.com/frankandreas/family-survey/backend-go/internal/auth"
 	"github.com/frankandreas/family-survey/backend-go/internal/db/q"
 	"github.com/frankandreas/family-survey/backend-go/internal/ids"
+	"github.com/frankandreas/family-survey/backend-go/internal/pictures"
 	"github.com/frankandreas/family-survey/backend-go/internal/surveys"
 )
 
@@ -77,17 +78,17 @@ func LoadAsAuthor(ctx context.Context, d *surveys.DB, surveyID string, viewer au
 
 // CanSeePicture is the picture, for its owner, or for a participant of an open round that uses it (only one round
 // of a survey is ever open, and it is the current one). For anyone else it does not exist (404, as a missing one).
-func CanSeePicture(ctx context.Context, d *surveys.DB, pictureID string, viewer auth.Viewer) (q.Picture, error) {
+func CanSeePicture(ctx context.Context, d *surveys.DB, pictureID string, viewer auth.Viewer) (pictures.Meta, error) {
 	id, err := ids.Parse(pictureID)
 	if err != nil {
-		return q.Picture{}, err
+		return pictures.Meta{}, err
 	}
 	picture, err := d.PictureByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return q.Picture{}, notFound()
+		return pictures.Meta{}, notFound()
 	}
 	if err != nil {
-		return q.Picture{}, err
+		return pictures.Meta{}, err
 	}
 	if picture.OwnerID == viewer.ID {
 		return picture, nil
@@ -96,10 +97,10 @@ func CanSeePicture(ctx context.Context, d *surveys.DB, pictureID string, viewer 
 		PictureID: sql.NullString{String: id, Valid: true}, UserID: viewer.ID,
 	})
 	if err != nil {
-		return q.Picture{}, err
+		return pictures.Meta{}, err
 	}
 	if len(asked) == 0 {
-		return q.Picture{}, notFound()
+		return pictures.Meta{}, notFound()
 	}
 	return picture, nil
 }

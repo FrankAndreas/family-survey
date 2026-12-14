@@ -5,7 +5,9 @@ package visibility_test
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/frankandreas/family-survey/backend-go/internal/apierr"
@@ -92,4 +94,46 @@ func TestCanSeePicture(t *testing.T) {
 	if sees(t, w, "Lena", shown) || !sees(t, w, apitest.Admin, shown) {
 		t.Error("a closed round still shows the picture to its participant, or hides it from its owner")
 	}
+}
+
+// A thumbnail request must not hold the full picture: seeing a picture reads no blobs at all (the route fetches the
+// one it serves).
+func TestCanSeePictureLoadsNoBlobs(t *testing.T) {
+	w := apitest.NewFamily(t)
+	addPicture(t, w, shown, w.ID[apitest.Admin])
+	// Not inside a transaction: it holds the database's one connection, and the recorder goes through it
+	rec := &recorded{DBTX: w.DB}
+	d := &surveys.DB{Queries: q.New(rec)}
+	if _, err := visibility.CanSeePicture(ctx, d, shown, viewer(t, w, apitest.Admin)); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.sql) == 0 {
+		t.Fatal("no statement recorded")
+	}
+	for _, statement := range rec.sql {
+		if strings.Contains(statement, "content") || strings.Contains(statement, "thumb") {
+			t.Errorf("a statement reads the blobs: %s", statement)
+		}
+	}
+}
+
+// recorded is a connection that keeps the statements sent through it.
+type recorded struct {
+	q.DBTX
+	sql []string
+}
+
+func (r *recorded) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	r.sql = append(r.sql, query)
+	return r.DBTX.ExecContext(ctx, query, args...)
+}
+
+func (r *recorded) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	r.sql = append(r.sql, query)
+	return r.DBTX.QueryContext(ctx, query, args...)
+}
+
+func (r *recorded) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	r.sql = append(r.sql, query)
+	return r.DBTX.QueryRowContext(ctx, query, args...)
 }

@@ -442,3 +442,68 @@ func TestFreedMemoryIsGivenBackAfterEachPicture(t *testing.T) {
 		t.Errorf("%d calls, %d outside the slot", calls, outside)
 	}
 }
+
+// recorded is a connection that keeps the statements sent through it.
+type recorded struct {
+	q.DBTX
+	sql []string
+}
+
+func (r *recorded) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	r.sql = append(r.sql, query)
+	return r.DBTX.ExecContext(ctx, query, args...)
+}
+
+func (r *recorded) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	r.sql = append(r.sql, query)
+	return r.DBTX.QueryContext(ctx, query, args...)
+}
+
+func (r *recorded) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	r.sql = append(r.sql, query)
+	return r.DBTX.QueryRowContext(ctx, query, args...)
+}
+
+// Memory is the project's purpose: finding a picture again (the same upload twice, an edit, a delete) never reads its
+// two WebP blobs.
+func TestFindingAPictureAgainLoadsNoBlobs(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.Open("sqlite:///" + filepath.Join(t.TempDir(), "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := db.Setup(conn); err != nil {
+		t.Fatal(err)
+	}
+	qs := q.New(conn)
+	if err := qs.InsertUser(ctx, q.InsertUserParams{HubID: 1, Name: "Admin", NameKey: "admin", Role: "PARENT"}); err != nil {
+		t.Fatal(err)
+	}
+	owner, err := qs.UserByID(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := processed(t, sample(t, "jpeg.jpg"))
+	first, err := pictures.Store(ctx, qs, owner, p, "strand", db.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorded{DBTX: conn}
+	again, err := pictures.Store(ctx, q.New(rec), owner, p, "other", db.Time{})
+	if err != nil || again.ID != first.ID {
+		t.Fatalf("the same upload again: %v, %v", again.ID, err)
+	}
+	own, err := pictures.Own(ctx, q.New(rec), first.ID, owner)
+	if err != nil || own.ID != first.ID {
+		t.Fatalf("own: %v, %v", own.ID, err)
+	}
+	if len(rec.sql) != 2 {
+		t.Fatalf("%d statements: %v", len(rec.sql), rec.sql)
+	}
+	for _, statement := range rec.sql {
+		if strings.Contains(statement, "content") || strings.Contains(statement, "thumb") {
+			t.Errorf("a statement reads the blobs: %s", statement)
+		}
+	}
+}

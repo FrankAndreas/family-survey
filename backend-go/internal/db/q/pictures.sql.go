@@ -118,7 +118,7 @@ func (q *Queries) OtherCategories(ctx context.Context, arg OtherCategoriesParams
 
 const pictureByOwnerHash = `-- name: PictureByOwnerHash :one
 
-SELECT id, owner_id, label, category, created_at, sha256, content, thumb, width, height FROM pictures WHERE owner_id = ? AND sha256 = ? LIMIT 1
+SELECT id, owner_id, label, category, created_at, sha256, width, height FROM pictures WHERE owner_id = ? AND sha256 = ? LIMIT 1
 `
 
 type PictureByOwnerHashParams struct {
@@ -126,10 +126,22 @@ type PictureByOwnerHashParams struct {
 	Sha256  string
 }
 
+type PictureByOwnerHashRow struct {
+	ID        string
+	OwnerID   int64
+	Label     string
+	Category  string
+	CreatedAt db.Time
+	Sha256    string
+	Width     int64
+	Height    int64
+}
+
 // The picture collection (backend/app/pictures.py, pictures_api.py).
-func (q *Queries) PictureByOwnerHash(ctx context.Context, arg PictureByOwnerHashParams) (Picture, error) {
+// Without the bytes, like PictureByID.
+func (q *Queries) PictureByOwnerHash(ctx context.Context, arg PictureByOwnerHashParams) (PictureByOwnerHashRow, error) {
 	row := q.db.QueryRowContext(ctx, pictureByOwnerHash, arg.OwnerID, arg.Sha256)
-	var i Picture
+	var i PictureByOwnerHashRow
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
@@ -137,8 +149,6 @@ func (q *Queries) PictureByOwnerHash(ctx context.Context, arg PictureByOwnerHash
 		&i.Category,
 		&i.CreatedAt,
 		&i.Sha256,
-		&i.Content,
-		&i.Thumb,
 		&i.Width,
 		&i.Height,
 	)
