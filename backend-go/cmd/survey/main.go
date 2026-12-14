@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/signal"
 	"syscall"
@@ -90,13 +89,12 @@ func healthcheck() error {
 	return nil
 }
 
-// openapi prints the API's OpenAPI document (Huma serves it at /openapi.json).
+// openapi prints the API's OpenAPI document, with every type of the API.
 func openapi() error {
-	rec := httptest.NewRecorder()
-	api.New(api.Deps{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
-	if rec.Code != http.StatusOK {
-		return fmt.Errorf("openapi.json answered %d", rec.Code)
+	doc, err := api.Document()
+	if err != nil {
+		return err
 	}
-	_, err := os.Stdout.Write(rec.Body.Bytes())
+	_, err = fmt.Println(string(doc))
 	return err
 }

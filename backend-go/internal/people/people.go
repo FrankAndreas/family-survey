@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -159,6 +160,13 @@ func (p *People) RefreshSoon(login hub.Login) {
 }
 
 func (p *People) quietly(login hub.Login) {
+	// A panic beside the request would end the whole server: log it (its type and where, never its value, which may
+	// carry the login) and go on serving. run has released the refresh by then.
+	defer func() {
+		if r := recover(); r != nil {
+			p.log().Error("The people refresh panicked", "panic", fmt.Sprintf("%T", r), "stack", string(debug.Stack()))
+		}
+	}()
 	err := p.run(context.Background(), login)
 	switch {
 	case errors.Is(err, hub.ErrUnavailable):

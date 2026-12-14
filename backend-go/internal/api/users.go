@@ -18,45 +18,6 @@ import (
 	"github.com/frankandreas/family-survey/backend-go/internal/limits"
 )
 
-// PictureLimits are the picture surveys' limits: the page checks with these, never its own copy.
-type PictureLimits struct {
-	MaxQuestion    int `json:"max_question"`
-	MaxLabel       int `json:"max_label"`
-	MaxCategory    int `json:"max_category"`
-	MaxPairs       int `json:"max_pairs"`
-	MaxUploadBytes int `json:"max_upload_bytes"`
-}
-
-type ConfigOut struct {
-	HubPublicURL    string        `json:"hub_public_url"`
-	LogoutURL       string        `json:"logout_url"`
-	DefaultLanguage string        `json:"default_language" enum:"de,en"`
-	PictureLimits   PictureLimits `json:"picture_limits"`
-}
-
-type MeOut struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role" enum:"PARENT,CHILD"`
-	// The language the person sees: their own choice in the hub, or the default language
-	Language string `json:"language" enum:"de,en"`
-	// The person's look from the family hub (family-hub-theme); the page shows the default for one it doesn't know
-	Theme string `json:"theme"`
-	// The person's colour from the hub (#rrggbb), null: none chosen
-	Color *string `json:"color" nullable:"true"`
-	// Through the Cloudflare tunnel; the page can hide things for it
-	Outside bool `json:"outside"`
-}
-
-// PersonOut is what anyone may know of a person: never e-mail, role, theme or language (those are only in MeOut,
-// for oneself).
-type PersonOut struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	// The person's colour from the hub (#rrggbb), null: none chosen
-	Color *string `json:"color" nullable:"true"`
-}
-
 func color(u q.User) *string {
 	if !u.Color.Valid {
 		return nil
@@ -65,8 +26,6 @@ func color(u q.User) *string {
 }
 
 func (s *server) registerUsers() {
-	loggedIn := huma.Middlewares{s.Auth.Middleware(s.api)}
-
 	huma.Register(s.api, huma.Operation{
 		OperationID: "public_config", Method: http.MethodGet, Path: "/api/config", Tags: []string{"users"},
 		Summary: "Public Config",
@@ -90,13 +49,12 @@ func (s *server) registerUsers() {
 		}}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	loggedIn(s, huma.Operation{
 		OperationID: "me", Method: http.MethodGet, Path: "/api/me", Tags: []string{"users"}, Summary: "Me",
-		Middlewares: loggedIn,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body MeOut }, error) {
 		viewer := auth.ViewerFrom(ctx)
 		out := MeOut{
-			ID: viewer.ID, Name: viewer.Name, Role: viewer.Role, Language: viewer.Language.String,
+			ID: viewer.ID, Name: viewer.Name, Role: UserRole(viewer.Role), Language: viewer.Language.String,
 			Theme: viewer.Theme.String, Color: color(viewer.User), Outside: viewer.Outside,
 		}
 		if out.Language == "" {
@@ -108,12 +66,11 @@ func (s *server) registerUsers() {
 		return &struct{ Body MeOut }{out}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	loggedIn(s, huma.Operation{
 		OperationID: "list_users", Method: http.MethodGet, Path: "/api/users", Tags: []string{"users"},
 		Summary: "List Users",
 		Description: "The people the hub lists for the surveys, for the person picker: the hub's current state, not " +
 			"the one of up to a minute ago.",
-		Middlewares: loggedIn,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []PersonOut }, error) {
 		if login, _ := auth.RequestLogin(request(ctx)); login != nil {
 			if _, err := s.Auth.People.Refresh(ctx, *login, true); errors.Is(err, hub.ErrUnavailable) {

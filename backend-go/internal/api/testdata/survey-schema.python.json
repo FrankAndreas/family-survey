@@ -1,0 +1,84 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "family-survey/survey-import/v1",
+ "$defs": {
+  "ImportSection": {
+   "additionalProperties": false,
+   "properties": {
+    "title": {
+     "description": "The topic's heading.",
+     "maxLength": 60,
+     "minLength": 1,
+     "title": "Title",
+     "type": "string"
+    },
+    "items": {
+     "description": "The options or questions under this heading.",
+     "items": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "maxItems": 30,
+     "minItems": 1,
+     "title": "Items",
+     "type": "array"
+    }
+   },
+   "required": [
+    "title",
+    "items"
+   ],
+   "title": "ImportSection",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "description": "One family survey. Answer with exactly one JSON object matching this schema and nothing else. Each item is one option or question that every participant answers with yes, maybe or no. Write the texts in the language of the conversation. Items must differ from each other (ignoring upper and lower case) and must not be blank. When the items fall into topics, put them into sections (a heading each); items without a topic go into the top-level items. There must be at least one item in all.",
+ "properties": {
+  "title": {
+   "description": "Short title of the survey.",
+   "maxLength": 120,
+   "minLength": 1,
+   "title": "Title",
+   "type": "string"
+  },
+  "items": {
+   "default": [],
+   "description": "The options or questions without a topic, one per entry, each answered yes / maybe / no. Shown before the sections. Together with the sections' items at most 30.",
+   "items": {
+    "maxLength": 200,
+    "minLength": 1,
+    "type": "string"
+   },
+   "maxItems": 30,
+   "title": "Items",
+   "type": "array"
+  },
+  "sections": {
+   "default": [],
+   "description": "Topics, each a heading with its own items, in the order they should be shown. Optional.",
+   "items": {
+    "$ref": "#/$defs/ImportSection"
+   },
+   "maxItems": 10,
+   "title": "Sections",
+   "type": "array"
+  },
+  "participants": {
+   "default": [],
+   "description": "First names of the family members who should answer. Optional; leave empty if unknown.",
+   "items": {
+    "type": "string"
+   },
+   "title": "Participants",
+   "type": "array"
+  }
+ },
+ "required": [
+  "title"
+ ],
+ "title": "Family survey import",
+ "type": "object",
+ "x-min-entries": 1
+}

@@ -289,11 +289,28 @@ func (a *Auth) Middleware(api huma.API) func(huma.Context, func(huma.Context)) {
 			return
 		}
 		if renew {
-			ctx.SetHeader(RenewHeader, "1")
+			ctx = &renewing{ctx}
 		}
 		next(huma.WithValue(ctx, viewerKey{}, viewer))
 	}
 }
+
+// renewing adds X-Hub-Renew to an answer that went well. FastAPI drops the headers a dependency set when the
+// endpoint raises, so an error answer doesn't ask for the renewal (the next request will).
+type renewing struct{ inner }
+
+// inner names the embedded context otherwise than Context, which huma.Context has as a method
+type inner = huma.Context
+
+func (c *renewing) SetStatus(code int) {
+	if code < http.StatusBadRequest {
+		c.inner.SetHeader(RenewHeader, "1")
+	}
+	c.inner.SetStatus(code)
+}
+
+// Unwrap lets humago.Unwrap reach the request.
+func (c *renewing) Unwrap() huma.Context { return c.inner }
 
 // ViewerFrom is the viewer Middleware resolved for the request.
 func ViewerFrom(ctx context.Context) Viewer {
