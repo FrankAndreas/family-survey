@@ -18,6 +18,7 @@ import (
 	"github.com/frankandreas/family-survey/backend-go/internal/auth"
 	"github.com/frankandreas/family-survey/backend-go/internal/config"
 	"github.com/frankandreas/family-survey/backend-go/internal/hub"
+	"github.com/frankandreas/family-survey/backend-go/internal/linkfetch"
 )
 
 // Deps is what the handlers need.
@@ -28,6 +29,9 @@ type Deps struct {
 	Auth *auth.Auth
 	// Now is the clock of the survey rules (nil: the real one); tests fix it.
 	Now func() time.Time
+	// FetchLink is the bytes behind a picture link (nil: linkfetch.Fetch, from the public internet only); tests
+	// answer from memory.
+	FetchLink func(ctx context.Context, link string) ([]byte, error)
 }
 
 type server struct {
@@ -83,6 +87,9 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	}
 	if deps.Auth == nil {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
+	}
+	if deps.FetchLink == nil {
+		deps.FetchLink = linkfetch.Fetch
 	}
 	mux := http.NewServeMux()
 	s := &server{Deps: deps, api: humago.New(mux, newConfig())}

@@ -19,7 +19,6 @@ import (
 	"github.com/frankandreas/family-survey/backend-go/internal/auth"
 	"github.com/frankandreas/family-survey/backend-go/internal/db/q"
 	"github.com/frankandreas/family-survey/backend-go/internal/limits"
-	"github.com/frankandreas/family-survey/backend-go/internal/linkfetch"
 	"github.com/frankandreas/family-survey/backend-go/internal/pictures"
 	"github.com/frankandreas/family-survey/backend-go/internal/pytext"
 	"github.com/frankandreas/family-survey/backend-go/internal/surveys"
@@ -234,7 +233,7 @@ func (s *server) registerPictures() {
 		Summary: "From Link", DefaultStatus: http.StatusCreated,
 		Description: "A picture from a link (public addresses only, see linkfetch.py) into one's collection, without a label.",
 	}, func(ctx context.Context, in *struct{ Body PictureFromLinkIn }) (*pictureOut, error) {
-		data, err := linkfetch.Fetch(ctx, pytext.Strip(in.Body.URL))
+		data, err := s.FetchLink(ctx, pytext.Strip(in.Body.URL))
 		if err != nil {
 			return nil, err
 		}
