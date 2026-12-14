@@ -1,0 +1,5 @@
+tests/test_migrations.py::test_migration_matches_models  the Go backend has no ORM models; TestSetupCreatesTheAlembicSchema compares the whole schema
+tests/test_migrations.py::test_0002_keeps_existing_surveys_as_yes_no  Alembic history: upgrades a database from revision 0001, which the Go backend refuses
+tests/test_migrations.py::test_0004_keeps_rounds_as_they_were  Alembic history: upgrades a database from revision 0003, which the Go backend refuses
+tests/test_migrations.py::test_0004_downgrade_removes_drafts_completely  Alembic history: a downgrade, the Go backend never migrates
+tests/test_migrations.py::test_0005_adds_and_removes_round_sections  Alembic history: upgrade from 0004 and downgrade, the Go backend never migrates
