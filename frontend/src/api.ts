@@ -1,5 +1,6 @@
 import axios from 'axios';
 import i18n from './i18n';
+import { loadConfig } from './config';
 import { loginAddress, renewNow, type HubLinks } from './hubAddress';
 
 // Same origin: Vite (dev, browser tests) or nginx (Docker) forwards /api to the backend, and the login is the family
@@ -20,7 +21,7 @@ api.interceptors.response.use(
 
 // Where the family hub is (HUB_PUBLIC_URL, from /api/config), and where "Log out" goes (at home the hub, outside Cloudflare Access)
 export async function hubLinks(): Promise<HubLinks> {
-    const { hub_public_url, logout_url } = (await api.get<{ hub_public_url: string; logout_url: string }>('/api/config')).data;
+    const { hub_public_url, logout_url } = await loadConfig();
     return { login_url: hub_public_url, logout_url };
 }
 

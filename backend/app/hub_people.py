@@ -3,13 +3,16 @@
 Everyone the hub lets use the surveys gets a row here, linked by `hub_id`; name, role, language, theme and colour follow the
 hub. A row the hub no longer lists is hidden (`is_active` False), until the person comes back; what they made stays."""
 
+import logging
 import threading
 import time
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import hub, models
+from . import database, hub, models
+
+logger = logging.getLogger(__name__)
 
 REFRESH_SECONDS = 60
 # After the hub failed to answer, the next try waits this long (requests go on with the people kept here)
@@ -21,6 +24,9 @@ _lock = threading.Condition()
 # so on a machine up for less than a minute 0.0 would look like a refresh a moment ago
 _last: float | None = None
 _running = False
+# The routine refresh runs in a thread of its own (refresh_soon). The tests run it inline, so each sees its effect at
+# once; their own tests of the background switch it on
+IN_BACKGROUND = True
 
 
 def forget() -> None:
@@ -61,6 +67,29 @@ def refresh(db: Session, login: hub.Login, force: bool = False) -> bool:
         with _lock:
             _running = False
             _lock.notify_all()
+
+
+def refresh_soon(login: hub.Login) -> None:
+    """The routine refresh, when one is due: beside the request instead of in it, with a database session of its
+    own. On a NAS short of memory a call to the hub can take a second or two, and the request needn't wait: it goes on
+    with the people kept here, as it does while the hub is down. A hub that doesn't answer is asked again after
+    BACKOFF_SECONDS (refresh). What can't wait (someone the app doesn't know yet, a role changed) stays a forced
+    refresh in the request."""
+    with _lock:
+        if _running or (_last is not None and time.monotonic() - _last < REFRESH_SECONDS):
+            return
+    if IN_BACKGROUND:
+        threading.Thread(target=_refresh_quietly, args=(login,), name="hub-people", daemon=True).start()
+    else:
+        _refresh_quietly(login)
+
+
+def _refresh_quietly(login: hub.Login) -> None:
+    try:
+        with database.SessionLocal() as db:
+            refresh(db, login)
+    except hub.HubUnavailable as error:
+        logger.warning("The family hub's people can't be fetched (%s); the people kept here stay", error)
 
 
 def wait_for_running(timeout: float) -> None:

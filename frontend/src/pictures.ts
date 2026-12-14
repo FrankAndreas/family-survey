@@ -2,6 +2,7 @@ import axios from 'axios';
 import api, { errorMessage, errorStatus } from './api';
 import i18n from './i18n';
 import type { Schemas } from './apiTypes';
+import { loadConfig } from './config';
 
 export type PictureOut = Schemas['PictureOut'];
 export type PictureLimits = Schemas['PictureLimits'];
@@ -28,19 +29,9 @@ export const deletePicture = async (id: string): Promise<void> => {
 export const pictureUsage = async (): Promise<PictureUsage> => (await api.get<PictureUsage>('/api/pictures/usage')).data;
 export const pictureUrl = (id: string, size?: 'thumb'): string => `/api/pictures/${id}${size ? `?size=${size}` : ''}`;
 
-// The limits the pages check with, from /api/config: the backend keeps them in one place (limits.py)
-let loading: Promise<PictureLimits> | null = null;
-
-// Once per page load; a failed load is forgotten, so a retry asks again
-export function loadPictureLimits(): Promise<PictureLimits> {
-    if (!loading) {
-        loading = api.get<Schemas['ConfigOut']>('/api/config').then(({ data }) => data.picture_limits);
-        loading.catch(() => {
-            loading = null;
-        });
-    }
-    return loading;
-}
+// The limits the pages check with, from /api/config (fetched once per page load, see config.ts): the backend keeps
+// them in one place (limits.py)
+export const loadPictureLimits = async (): Promise<PictureLimits> => (await loadConfig()).picture_limits;
 
 // Whole megabytes (one decimal below 10), for the size text
 export const megabytes = (bytes: number): number => Math.round((bytes / (1024 * 1024)) * 10) / 10;

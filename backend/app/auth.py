@@ -84,7 +84,8 @@ def _resolve(request: Request, db: Session) -> tuple[models.User, bool]:
         if not session.access:
             raise api_error(status.HTTP_403_FORBIDDEN, "no_access")
         forced_key = (person.id, hub.client._key(login))
-        hub_people.refresh(db, login)
+        # Beside the request: nobody waits for the hub's people list (refresh_soon)
+        hub_people.refresh_soon(login)
         user = _active(db, person.id)
         if user is None:
             # Given access a moment ago: the people kept here are older than that
