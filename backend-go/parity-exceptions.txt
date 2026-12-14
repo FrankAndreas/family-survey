@@ -3,3 +3,5 @@ tests/test_migrations.py::test_0002_keeps_existing_surveys_as_yes_no  Alembic hi
 tests/test_migrations.py::test_0004_keeps_rounds_as_they_were  Alembic history: upgrades a database from revision 0003, which the Go backend refuses
 tests/test_migrations.py::test_0004_downgrade_removes_drafts_completely  Alembic history: a downgrade, the Go backend never migrates
 tests/test_migrations.py::test_0005_adds_and_removes_round_sections  Alembic history: upgrade from 0004 and downgrade, the Go backend never migrates
+family-hub:tests/test_client.py::test_the_fake_answers_as_the_hub  compares the fake with the real family-hub server (Python, other repo); the Go fake's answers are checked by TestTheFakeAnswersAsTheHubDoes against the Python fake's rules instead
+family-hub:tests/test_client.py::test_the_client_reads_the_hubs_answers  runs the client against the real family-hub server; covered over a stub HTTP hub by TestTheClientOverHTTP and TestPeopleOverHTTPAreReadAsTheHubSendsThem
