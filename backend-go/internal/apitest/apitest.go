@@ -1,0 +1,250 @@
+// Package apitest is the shared setup of the API tests (port of tests/conftest.py, tests/helpers.py and
+// tests/api_setup.py): a fresh database and a fake family hub with the parent Admin per test, requests straight into
+// the handler, and the helpers' names in Go form (bearer → Bearer, add_person → AddPerson, …).
+package apitest
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+
+	"github.com/frankandreas/family-survey/backend-go/internal/api"
+	"github.com/frankandreas/family-survey/backend-go/internal/auth"
+	"github.com/frankandreas/family-survey/backend-go/internal/db"
+	"github.com/frankandreas/family-survey/backend-go/internal/hub"
+	"github.com/frankandreas/family-survey/backend-go/internal/hub/fakehub"
+	"github.com/frankandreas/family-survey/backend-go/internal/people"
+)
+
+// Admin is the parent every test starts with.
+const Admin = "Admin"
+
+// ChangeRoute is a POST route behind the login for the tests of the change header (conftest's change_route): it
+// answers {"changed": true}. Only the test handler has it.
+const ChangeRoute = "/api/_test/change"
+
+// Headers are request headers, as the Python helpers pass them around.
+type Headers map[string]string
+
+// With is a copy of h with more headers added (later ones win).
+func (h Headers) With(more ...Headers) Headers {
+	out := Headers{}
+	for _, part := range append([]Headers{h}, more...) {
+		for k, v := range part {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+var (
+	// CSRF is what a change made with the hub's cookie must carry (auth.CSRFValue).
+	CSRF = Headers{auth.CSRFHeader: auth.CSRFValue}
+	// OutsideIP marks a request as coming through the Cloudflare tunnel (helpers.OUTSIDE).
+	OutsideIP = Headers{auth.TunnelHeader: "203.0.113.7"}
+)
+
+// Bearer logs in with a hub token as Authorization: Bearer.
+func Bearer(token string) Headers { return Headers{"Authorization": "Bearer " + token} }
+
+// Cookie logs in with the person's hub_session cookie, as the browser does at home; csrf adds the header a change
+// needs.
+func Cookie(name string, csrf bool) Headers {
+	h := Headers{"Cookie": auth.CookieName + "=" + fakehub.Token(name)}
+	if csrf {
+		return h.With(CSRF)
+	}
+	return h
+}
+
+// Outside is a request through the Cloudflare tunnel, logged in with Cloudflare Access's token for name.
+func Outside(name string, extra ...Headers) Headers {
+	return OutsideIP.With(append([]Headers{{auth.CloudflareHeader: fakehub.CloudflareToken(name)}}, extra...)...)
+}
+
+// World is one test's app: its database, hub client, fake hub, login and people, and the handler.
+type World struct {
+	t       *testing.T
+	DB      *sql.DB
+	Client  *hub.Client
+	Hub     *fakehub.Hub
+	Auth    *auth.Auth
+	People  *people.People
+	Handler http.Handler
+
+	// H and ID: the logins and ids of the family NewFamily sets up (api_setup.World's h and id).
+	H  map[string]Headers
+	ID map[string]int64
+}
+
+// New is conftest's setup: an empty database, a data folder of its own, and a fake hub with the parent Admin. The
+// routine people refresh runs inline (People.InBackground false), so a test sees its effect at once.
+func New(t *testing.T) *World {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("DATA_DIR", dir)
+	t.Setenv("DEFAULT_LANGUAGE", "de")
+	conn, err := db.Open("sqlite:///" + filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Setup(conn); err != nil {
+		t.Fatal(err)
+	}
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	client := &hub.Client{}
+	a := auth.New(conn, client, quiet)
+	a.People.InBackground = false
+	w := &World{t: t, DB: conn, Client: client, Auth: a, People: a.People, H: map[string]Headers{}, ID: map[string]int64{}}
+	w.Hub = fakehub.New(client, a.People.Forget)
+	w.Hub.Add(Admin, "PARENT")
+
+	mux := http.NewServeMux()
+	mux.Handle(ChangeRoute, changeRoute(a))
+	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a}))
+	w.Handler = mux
+
+	t.Cleanup(func() {
+		// A refresh still running beside a request finishes before the database goes
+		a.People.WaitForRunning(5 * time.Second)
+		client.Forget(nil)
+		a.People.Forget()
+		a.Forget()
+		conn.Close()
+	})
+	return w
+}
+
+// NewFamily is api_setup.World: Admin writes, Lena answers, Tim is not asked, Mia is a spare; all logged in once,
+// with their headers in H and their ids in ID.
+func NewFamily(t *testing.T) *World {
+	t.Helper()
+	w := New(t)
+	for _, name := range []string{"Lena", "Tim", "Mia"} {
+		w.Hub.Add(name, "CHILD")
+	}
+	for _, name := range []string{Admin, "Lena", "Tim", "Mia"} {
+		w.H[name] = w.Login(name)
+		w.ID[name] = int64(w.Get("/api/me", w.H[name]).JSON()["id"].(float64))
+	}
+	return w
+}
+
+func changeRoute(a *auth.Auth) http.Handler {
+	mux := http.NewServeMux()
+	config := huma.DefaultConfig("test", "0")
+	config.CreateHooks = nil
+	h := humago.New(mux, config)
+	huma.Register(h, huma.Operation{
+		OperationID: "test-change", Method: http.MethodPost, Path: ChangeRoute,
+		Middlewares: huma.Middlewares{a.Middleware(h)},
+	}, func(ctx context.Context, _ *struct{}) (*struct{ Body map[string]bool }, error) {
+		return &struct{ Body map[string]bool }{map[string]bool{"changed": true}}, nil
+	})
+	return mux
+}
+
+// Response is an answer of the handler.
+type Response struct {
+	t      *testing.T
+	Status int
+	Header http.Header
+	Body   []byte
+}
+
+// Decode reads the JSON body into v.
+func (r *Response) Decode(v any) {
+	r.t.Helper()
+	if err := json.Unmarshal(r.Body, v); err != nil {
+		r.t.Fatalf("answer %d is not the JSON expected (%v): %s", r.Status, err, r.Body)
+	}
+}
+
+// JSON is the body as a JSON object.
+func (r *Response) JSON() map[string]any {
+	r.t.Helper()
+	var m map[string]any
+	r.Decode(&m)
+	return m
+}
+
+// List is the body as a JSON list of objects.
+func (r *Response) List() []map[string]any {
+	r.t.Helper()
+	var l []map[string]any
+	r.Decode(&l)
+	return l
+}
+
+// Detail is the body's "detail" (an error's code, or the code with its values).
+func (r *Response) Detail() any { return r.JSON()["detail"] }
+
+// Do sends a request to the handler; body (unless nil) goes as JSON.
+func (w *World) Do(method, path string, body any, headers ...Headers) *Response {
+	w.t.Helper()
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for _, h := range headers {
+		for k, v := range h {
+			req.Header.Set(k, v)
+		}
+	}
+	rec := httptest.NewRecorder()
+	w.Handler.ServeHTTP(rec, req)
+	return &Response{t: w.t, Status: rec.Code, Header: rec.Header(), Body: rec.Body.Bytes()}
+}
+
+// Get is Do with GET and no body.
+func (w *World) Get(path string, headers ...Headers) *Response {
+	w.t.Helper()
+	return w.Do(http.MethodGet, path, nil, headers...)
+}
+
+// Call is a request as `who`, logged in with their hub token (Bearer logins need no CSRF header).
+func (w *World) Call(who, method, path string, body any) *Response {
+	w.t.Helper()
+	return w.Do(method, path, body, Bearer(fakehub.Token(who)))
+}
+
+// Login is the (fake) hub's login of a person it lists, as the app gets it; their first request is made.
+func (w *World) Login(name string) Headers {
+	w.t.Helper()
+	headers := Bearer(fakehub.Token(name))
+	if r := w.Get("/api/me", headers); r.Status != http.StatusOK {
+		w.t.Fatalf("login of %s: %d %s", name, r.Status, r.Body)
+	}
+	return headers
+}
+
+// AddPerson adds a family member in the (fake) hub with access to the surveys (role "" is CHILD) and returns their
+// headers. The app's row for them appears with their first request (or the next refresh of the people).
+func (w *World) AddPerson(name, role string) Headers {
+	if role == "" {
+		role = "CHILD"
+	}
+	return Bearer(w.Hub.Add(name, role))
+}
+
+// RemoveFromHub: the hub no longer lists the person for the surveys; their data stays here, hidden.
+func (w *World) RemoveFromHub(name string) { w.Hub.RemoveAccess(name) }

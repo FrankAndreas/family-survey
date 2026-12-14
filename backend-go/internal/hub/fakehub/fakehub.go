@@ -165,6 +165,35 @@ func (h *Hub) SetLanguage(name, language string) {
 }
 func (h *Hub) SetTheme(name, theme string) { h.update(name, func(p *hub.Person) { p.Theme = theme }) }
 
+// Quiet changes: what a Python test does by assigning to the fake's people or access directly. Neither the client nor
+// the app hears about them (no onChange), as with a change in the real hub.
+
+// Edit changes what the hub holds about name.
+func (h *Hub) Edit(name string, change func(*hub.Person)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p, ok := h.people[name]
+	if !ok {
+		panic("fakehub: no such person: " + name)
+	}
+	change(&p)
+	h.people[name] = p
+}
+
+// DiscardAccess takes away name's access to the app.
+func (h *Hub) DiscardAccess(name string) {
+	h.mu.Lock()
+	delete(h.access, name)
+	h.mu.Unlock()
+}
+
+// Drop removes name from the hub's people.
+func (h *Hub) Drop(name string) {
+	h.mu.Lock()
+	delete(h.people, name)
+	h.mu.Unlock()
+}
+
 // What the hub answers
 
 // caller is the person the headers log in. Where the request came from decides which login counts: from outside only

@@ -251,7 +251,9 @@ func isJSON(body []byte, open byte) bool {
 	return len(body) > 0 && body[0] == open
 }
 
-func key(login Login) string {
+// Key is how the client keeps a login: a hash of where it came from and the token, never the token itself. The
+// app uses it too, to remember something per login (auth's forced refreshes).
+func Key(login Login) string {
 	kind := "home"
 	if login.OutsideIP != nil {
 		kind = "outside"
@@ -270,7 +272,7 @@ func key(login Login) string {
 // Only logins the hub confirmed are kept this way, so made-up ones can't fill memory. Nothing can be changed in the
 // hub while it is down, so no logout or lost access is missed.
 func (c *Client) Session(login Login) (Session, error) {
-	k := key(login)
+	k := Key(login)
 	now := c.now()
 	c.mu.Lock()
 	c.ready()
@@ -345,7 +347,7 @@ func (c *Client) Forget(login *Login) {
 		clear(c.granted)
 		return
 	}
-	k := key(*login)
+	k := Key(*login)
 	delete(c.cache, k)
 	delete(c.granted, k)
 }
