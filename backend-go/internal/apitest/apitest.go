@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/frankandreas/family-survey/backend-go/internal/api"
+	"github.com/frankandreas/family-survey/backend-go/internal/apierr"
 	"github.com/frankandreas/family-survey/backend-go/internal/auth"
 	"github.com/frankandreas/family-survey/backend-go/internal/db"
 	"github.com/frankandreas/family-survey/backend-go/internal/hub"
@@ -30,9 +32,33 @@ import (
 // Admin is the parent every test starts with.
 const Admin = "Admin"
 
-// ChangeRoute is a POST route behind the login for the tests of the change header (conftest's change_route): it
-// answers {"changed": true}. Only the test handler has it.
-const ChangeRoute = "/api/_test/change"
+// The test routes: only the test handler has them (see testRoutes).
+const (
+	// ChangeRoute is a POST route behind the login for the tests of the change header (conftest's change_route): it
+	// answers {"changed": true}.
+	ChangeRoute = "/api/_test/change"
+	// RefuseRoute is a POST route behind the login that always refuses with 409 {"detail": {"code": "refused",
+	// "n": 3}}, for what the login adds to an answer that is an error.
+	RefuseRoute = "/api/_test/refuse"
+	// ValidateRoute is a POST route without login that takes a Validated body, for the tests of the 422 contract.
+	ValidateRoute = "/api/_test/validate"
+)
+
+// Validated is the body of ValidateRoute. Name may be at most 5 long, a Tag at most 3; a Code is refused as a
+// validator of Pydantic would: ValueError(Code).
+type Validated struct {
+	Name  string   `json:"name" maxLength:"5"`
+	Count int      `json:"count"`
+	Tags  []string `json:"tags,omitempty" maxLength:"3"`
+	Code  string   `json:"code,omitempty"`
+}
+
+func (v *Validated) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	if v.Code != "" {
+		return []error{apierr.ValueError(prefix.With("code"), v.Code)}
+	}
+	return nil
+}
 
 // Headers are request headers, as the Python helpers pass them around.
 type Headers map[string]string
@@ -111,7 +137,7 @@ func New(t *testing.T) *World {
 	w.Hub.Add(Admin, "PARENT")
 
 	mux := http.NewServeMux()
-	mux.Handle(ChangeRoute, changeRoute(a))
+	mux.Handle("/api/_test/", testRoutes(a))
 	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a}))
 	w.Handler = mux
 
@@ -141,16 +167,26 @@ func NewFamily(t *testing.T) *World {
 	return w
 }
 
-func changeRoute(a *auth.Auth) http.Handler {
+func testRoutes(a *auth.Auth) http.Handler {
 	mux := http.NewServeMux()
 	config := huma.DefaultConfig("test", "0")
 	config.CreateHooks = nil
 	h := humago.New(mux, config)
+	loggedIn := huma.Middlewares{a.Middleware(h)}
 	huma.Register(h, huma.Operation{
-		OperationID: "test-change", Method: http.MethodPost, Path: ChangeRoute,
-		Middlewares: huma.Middlewares{a.Middleware(h)},
+		OperationID: "test-change", Method: http.MethodPost, Path: ChangeRoute, Middlewares: loggedIn,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body map[string]bool }, error) {
 		return &struct{ Body map[string]bool }{map[string]bool{"changed": true}}, nil
+	})
+	huma.Register(h, huma.Operation{
+		OperationID: "test-refuse", Method: http.MethodPost, Path: RefuseRoute, Middlewares: loggedIn,
+	}, func(ctx context.Context, _ *struct{}) (*struct{ Body map[string]bool }, error) {
+		return nil, apierr.New(http.StatusConflict, "refused", map[string]any{"n": 3})
+	})
+	huma.Register(h, huma.Operation{
+		OperationID: "test-validate", Method: http.MethodPost, Path: ValidateRoute,
+	}, func(ctx context.Context, in *struct{ Body Validated }) (*struct{ Body map[string]bool }, error) {
+		return &struct{ Body map[string]bool }{map[string]bool{"valid": true}}, nil
 	})
 	return mux
 }
@@ -193,15 +229,25 @@ func (r *Response) Detail() any { return r.JSON()["detail"] }
 // Do sends a request to the handler; body (unless nil) goes as JSON.
 func (w *World) Do(method, path string, body any, headers ...Headers) *Response {
 	w.t.Helper()
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			w.t.Fatal(err)
-		}
-		reader = bytes.NewReader(raw)
+	if body == nil {
+		return w.send(method, path, nil, headers)
 	}
-	req := httptest.NewRequest(method, path, reader)
+	raw, err := json.Marshal(body)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return w.send(method, path, bytes.NewReader(raw), headers)
+}
+
+// DoRaw is Do with a body as it is, JSON or not.
+func (w *World) DoRaw(method, path, body string, headers ...Headers) *Response {
+	w.t.Helper()
+	return w.send(method, path, strings.NewReader(body), headers)
+}
+
+func (w *World) send(method, path string, body io.Reader, headers []Headers) *Response {
+	w.t.Helper()
+	req := httptest.NewRequest(method, path, body)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
