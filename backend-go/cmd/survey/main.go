@@ -1,8 +1,10 @@
-// Command survey is the family survey backend: serve (default), healthcheck, openapi.
+// Command survey is the family survey backend: serve (default; --port for another port than 8000, as uvicorn's),
+// healthcheck, openapi.
 package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -17,8 +19,6 @@ import (
 	"github.com/frankandreas/family-survey/backend-go/internal/pictures"
 )
 
-const addr = ":8000"
-
 func main() {
 	cmd := "serve"
 	if len(os.Args) > 1 {
@@ -27,7 +27,7 @@ func main() {
 	var err error
 	switch cmd {
 	case "serve":
-		err = serve()
+		err = serve(os.Args[2:])
 	case "healthcheck":
 		err = healthcheck()
 	case "openapi":
@@ -41,7 +41,11 @@ func main() {
 	}
 }
 
-func serve() error {
+func serve(args []string) error {
+	addr, err := serveAddr(args)
+	if err != nil {
+		return err
+	}
 	if err := pictures.Start(); err != nil {
 		return err
 	}
@@ -77,6 +81,22 @@ func serve() error {
 		return err
 	}
 	return nil
+}
+
+// serveAddr reads serve's options: the port, 8000 unless --port says otherwise (the browser tests run it on another).
+func serveAddr(args []string) (string, error) {
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	port := flags.Int("port", 8000, "the port to listen on")
+	if err := flags.Parse(args); err != nil {
+		return "", err
+	}
+	if flags.NArg() > 0 {
+		return "", fmt.Errorf("serve takes no arguments, only --port")
+	}
+	if *port < 1 || *port > 65535 {
+		return "", fmt.Errorf("--port %d is no port", *port)
+	}
+	return fmt.Sprintf(":%d", *port), nil
 }
 
 // healthcheck exits 0 when the running server answers /health (for the compose healthcheck).

@@ -10,7 +10,10 @@
 
 services:
   backend:
-    image: ghcr.io/frankandreas/family-survey-backend:latest
+    # Trying the Go backend (README_DOCKER.md, "Trying the Go backend"): swap the two lines marked "Python" for these
+    #   image: ghcr.io/frankandreas/family-survey-backend-go:latest
+    #   test: [ "CMD", "survey", "healthcheck" ]
+    image: ghcr.io/frankandreas/family-survey-backend:latest   # Python
     build: ./backend
     container_name: survey-backend
     user: "${PUID:-999}:${PGID:-999}"
@@ -28,9 +31,11 @@ services:
       # de or en: language of people the hub has no language for
       - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-de}
       - TZ=${TZ:-Europe/Zurich}
+      # A soft memory cap for the Go backend (the Python one ignores it)
+      - GOMEMLIMIT=64MiB
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")' || exit 1" ]
+      test: [ "CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")' || exit 1" ]   # Python
       interval: 30s
       timeout: 10s
       retries: 3
