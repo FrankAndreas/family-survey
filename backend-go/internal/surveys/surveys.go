@@ -1,5 +1,5 @@
 // Package surveys holds the survey rules (port of backend/app/surveys.py): rounds, answers, rewording, send again.
-// Who may see what is decided by the caller (package visibility). Picture surveys, drafts and sections join in
+// Who may see what is decided by the caller (package visibility). Picture surveys join in
 // later: the functions keep surveys.py's shape so their branches fit in where Python has them.
 package surveys
 
@@ -85,11 +85,12 @@ type Pair struct {
 }
 
 // Options are what create_survey and send_again take by keyword: the kind ("" is yes/no, send again keeps the
-// survey's) and a picture survey's question and pairs.
+// survey's), a picture survey's question and pairs, and the headings over the entries (or pairs).
 type Options struct {
 	Kind     SurveyKind
 	Question *string
 	Pairs    []Pair
+	Sections []Section
 }
 
 // pyStrip is Python's str.strip(): Go's unicode.IsSpace lacks the separators U+001C..U+001F that Python strips.
@@ -109,6 +110,15 @@ func cleanTitle(title string) (string, error) {
 		return "", refused("title_too_long", limit(limits.MaxTitle))
 	}
 	return title, nil
+}
+
+// foldedSet is the texts as Python's casefold sees them: two that fold alike are one.
+func foldedSet(texts []string) map[string]bool {
+	seen := map[string]bool{}
+	for _, t := range texts {
+		seen[fold.String(t)] = true
+	}
+	return seen
 }
 
 // cleanTexts trims and checks entry texts (_clean's texts part).
@@ -131,11 +141,7 @@ func cleanTexts(texts []string) ([]string, error) {
 			return nil, refused("item_too_long", limit(limits.MaxItem))
 		}
 	}
-	seen := map[string]bool{}
-	for _, t := range out {
-		seen[fold.String(t)] = true
-	}
-	if len(seen) != len(out) {
+	if len(foldedSet(out)) != len(out) {
 		return nil, refused("items_duplicate", nil)
 	}
 	return out, nil
@@ -250,6 +256,10 @@ func Create(ctx context.Context, d *DB, author q.User, title string, items []str
 	if err != nil {
 		return nil, err
 	}
+	sections, err := cleanSections(opts.Sections, len(items), true)
+	if err != nil {
+		return nil, err
+	}
 	users, err := checkedPeople(ctx, d, participantIDs)
 	if err != nil {
 		return nil, err
@@ -274,6 +284,9 @@ func Create(ctx context.Context, d *DB, author q.User, title string, items []str
 			return nil, err
 		}
 	}
+	if err := addSections(ctx, d, roundID, sections); err != nil {
+		return nil, err
+	}
 	if err := d.addParticipants(ctx, roundID, users); err != nil {
 		return nil, err
 	}
@@ -289,6 +302,8 @@ type Edit struct {
 	Remove   []int64
 	Question *string
 	Labels   []PairLabels
+	// Sections are renames of the open round's sections
+	Sections []SectionTitle
 }
 
 // EditOpenRound changes the open round: title, wording (those who answered are asked to check), participants.
@@ -296,6 +311,13 @@ func EditOpenRound(ctx context.Context, d *DB, s *Survey, e Edit) (*Round, error
 	rnd, err := openRound(ctx, d, s)
 	if err != nil {
 		return nil, err
+	}
+	var newTitles []SectionTitle
+	if e.Sections != nil {
+		// Only renames: which sections there are changes with the next round, as which entries there are
+		if newTitles, err = renames(rnd, e.Sections); err != nil {
+			return nil, err
+		}
 	}
 	isPictures := SurveyKind(s.Kind) == Pictures
 	if isPictures {
@@ -322,6 +344,12 @@ func EditOpenRound(ctx context.Context, d *DB, s *Survey, e Edit) (*Round, error
 	}
 	if e.Title != nil {
 		if err := d.SetSurveyTitle(ctx, q.SetSurveyTitleParams{Title: title, ID: s.ID}); err != nil {
+			return nil, err
+		}
+	}
+	// A heading is not asked: renaming it asks nobody to check their answers again
+	for _, t := range newTitles {
+		if err := d.RenameSection(ctx, q.RenameSectionParams{Title: t.Title, RoundID: rnd.ID, Position: t.Position}); err != nil {
 			return nil, err
 		}
 	}
@@ -451,6 +479,10 @@ func SendAgain(ctx context.Context, d *DB, s *Survey, title string, items []Item
 	if err != nil {
 		return nil, err
 	}
+	sections, err := cleanSections(opts.Sections, len(items), true)
+	if err != nil {
+		return nil, err
+	}
 	if len(participantIDs) == 0 {
 		return nil, refused("participants_missing", nil)
 	}
@@ -491,6 +523,9 @@ func SendAgain(ctx context.Context, d *DB, s *Survey, title string, items []Item
 		if err := d.addEntry(ctx, roundID, itemID, position, texts[position]); err != nil {
 			return nil, err
 		}
+	}
+	if err := addSections(ctx, d, roundID, sections); err != nil {
+		return nil, err
 	}
 	if err := d.addParticipants(ctx, roundID, users); err != nil {
 		return nil, err

@@ -4,6 +4,7 @@ package api_test
 // the close/submit race. Invented people.
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -471,6 +472,11 @@ func TestCloseWhileSubmittingKeepsOneOutcome(t *testing.T) {
 		w := apitest.NewFamily(t)
 		sid := w.Create(apitest.Survey{})
 		body := w.AnswersBody("Lena", sid, "yes", nil)
+		// Sent with DoRaw: it never stops the test, which a goroutine may not do
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
 		var submit, closing *apitest.Response
 		var wg sync.WaitGroup
 		start := make(chan struct{})
@@ -478,12 +484,12 @@ func TestCloseWhileSubmittingKeepsOneOutcome(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			submit = w.Call("Lena", http.MethodPut, "/api/surveys/"+sid+"/answers", body)
+			submit = w.DoRaw(http.MethodPut, "/api/surveys/"+sid+"/answers", string(raw), w.H["Lena"])
 		}()
 		go func() {
 			defer wg.Done()
 			<-start
-			closing = w.Call(admin, http.MethodPost, "/api/surveys/"+sid+"/round/close", nil)
+			closing = w.Do(http.MethodPost, "/api/surveys/"+sid+"/round/close", nil, w.H[admin])
 		}()
 		close(start)
 		wg.Wait()

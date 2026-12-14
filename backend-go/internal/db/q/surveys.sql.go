@@ -109,6 +109,15 @@ func (q *Queries) DeleteAnswersOf(ctx context.Context, arg DeleteAnswersOfParams
 	return err
 }
 
+const deleteItemsOf = `-- name: DeleteItemsOf :exec
+DELETE FROM items WHERE survey_id = ?
+`
+
+func (q *Queries) DeleteItemsOf(ctx context.Context, surveyID string) error {
+	_, err := q.db.ExecContext(ctx, deleteItemsOf, surveyID)
+	return err
+}
+
 const deleteParticipant = `-- name: DeleteParticipant :exec
 DELETE FROM round_participants WHERE round_id = ? AND user_id = ?
 `
@@ -132,6 +141,24 @@ func (q *Queries) DeletePicture(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteRoundItemsOf = `-- name: DeleteRoundItemsOf :exec
+DELETE FROM round_items WHERE round_id = ?
+`
+
+func (q *Queries) DeleteRoundItemsOf(ctx context.Context, roundID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteRoundItemsOf, roundID)
+	return err
+}
+
+const deleteSectionsOf = `-- name: DeleteSectionsOf :exec
+DELETE FROM round_sections WHERE round_id = ?
+`
+
+func (q *Queries) DeleteSectionsOf(ctx context.Context, roundID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteSectionsOf, roundID)
+	return err
+}
+
 const deleteSurvey = `-- name: DeleteSurvey :exec
 DELETE FROM surveys WHERE id = ?
 `
@@ -139,6 +166,20 @@ DELETE FROM surveys WHERE id = ?
 func (q *Queries) DeleteSurvey(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, deleteSurvey, id)
 	return err
+}
+
+const holdDraftRound = `-- name: HoldDraftRound :execrows
+UPDATE rounds SET number = number WHERE id = ? AND opened_at IS NULL
+`
+
+// A draft's round, only while it is unsent, in the database: another tab may have sent it since this request read it.
+// Writing holds SQLite's lock until commit, so the rest of the change can't interleave. 0 rows: already sent.
+func (q *Queries) HoldDraftRound(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, holdDraftRound, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const holdOpenRound = `-- name: HoldOpenRound :execrows
@@ -248,6 +289,27 @@ func (q *Queries) InsertRoundItem(ctx context.Context, arg InsertRoundItemParams
 	return err
 }
 
+const insertSection = `-- name: InsertSection :exec
+INSERT INTO round_sections (round_id, position, title, start) VALUES (?, ?, ?, ?)
+`
+
+type InsertSectionParams struct {
+	RoundID  int64
+	Position int64
+	Title    string
+	Start    int64
+}
+
+func (q *Queries) InsertSection(ctx context.Context, arg InsertSectionParams) error {
+	_, err := q.db.ExecContext(ctx, insertSection,
+		arg.RoundID,
+		arg.Position,
+		arg.Title,
+		arg.Start,
+	)
+	return err
+}
+
 const insertSurvey = `-- name: InsertSurvey :exec
 INSERT INTO surveys (id, author_id, title, kind, question, created_at) VALUES (?, ?, ?, ?, ?, ?)
 `
@@ -298,6 +360,23 @@ func (q *Queries) ItemIDsOf(ctx context.Context, surveyID string) ([]int64, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const openDraftRound = `-- name: OpenDraftRound :execrows
+UPDATE rounds SET opened_at = ? WHERE id = ? AND opened_at IS NULL
+`
+
+type OpenDraftRoundParams struct {
+	OpenedAt db.NullTime
+	ID       int64
+}
+
+func (q *Queries) OpenDraftRound(ctx context.Context, arg OpenDraftRoundParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, openDraftRound, arg.OpenedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const participantsOf = `-- name: ParticipantsOf :many
@@ -466,6 +545,21 @@ func (q *Queries) PicturesOfSurvey(ctx context.Context, surveyID string) ([]Pict
 	return items, nil
 }
 
+const renameSection = `-- name: RenameSection :exec
+UPDATE round_sections SET title = ? WHERE round_id = ? AND position = ?
+`
+
+type RenameSectionParams struct {
+	Title    string
+	RoundID  int64
+	Position int64
+}
+
+func (q *Queries) RenameSection(ctx context.Context, arg RenameSectionParams) error {
+	_, err := q.db.ExecContext(ctx, renameSection, arg.Title, arg.RoundID, arg.Position)
+	return err
+}
+
 const rewordRoundItem = `-- name: RewordRoundItem :exec
 UPDATE round_items SET text = ?, previous_text = ?, changed_at = ? WHERE round_id = ? AND item_id = ?
 `
@@ -592,6 +686,21 @@ func (q *Queries) SectionsOf(ctx context.Context, roundID int64) ([]RoundSection
 	return items, nil
 }
 
+const setRoundItemText = `-- name: SetRoundItemText :exec
+UPDATE round_items SET text = ? WHERE round_id = ? AND item_id = ?
+`
+
+type SetRoundItemTextParams struct {
+	Text    string
+	RoundID int64
+	ItemID  int64
+}
+
+func (q *Queries) SetRoundItemText(ctx context.Context, arg SetRoundItemTextParams) error {
+	_, err := q.db.ExecContext(ctx, setRoundItemText, arg.Text, arg.RoundID, arg.ItemID)
+	return err
+}
+
 const setSubmission = `-- name: SetSubmission :exec
 INSERT INTO submissions (round_id, user_id, submitted_at) VALUES (?, ?, ?)
 ON CONFLICT (round_id, user_id) DO UPDATE SET submitted_at = excluded.submitted_at
@@ -605,6 +714,48 @@ type SetSubmissionParams struct {
 
 func (q *Queries) SetSubmission(ctx context.Context, arg SetSubmissionParams) error {
 	_, err := q.db.ExecContext(ctx, setSubmission, arg.RoundID, arg.UserID, arg.SubmittedAt)
+	return err
+}
+
+const setSurveyDraft = `-- name: SetSurveyDraft :exec
+UPDATE surveys SET title = ?, kind = ?, question = ? WHERE id = ?
+`
+
+type SetSurveyDraftParams struct {
+	Title    string
+	Kind     string
+	Question sql.NullString
+	ID       string
+}
+
+func (q *Queries) SetSurveyDraft(ctx context.Context, arg SetSurveyDraftParams) error {
+	_, err := q.db.ExecContext(ctx, setSurveyDraft,
+		arg.Title,
+		arg.Kind,
+		arg.Question,
+		arg.ID,
+	)
+	return err
+}
+
+const setSurveySent = `-- name: SetSurveySent :exec
+UPDATE surveys SET title = ?, question = ?, created_at = ? WHERE id = ?
+`
+
+type SetSurveySentParams struct {
+	Title     string
+	Question  sql.NullString
+	CreatedAt db.Time
+	ID        string
+}
+
+func (q *Queries) SetSurveySent(ctx context.Context, arg SetSurveySentParams) error {
+	_, err := q.db.ExecContext(ctx, setSurveySent,
+		arg.Title,
+		arg.Question,
+		arg.CreatedAt,
+		arg.ID,
+	)
 	return err
 }
 

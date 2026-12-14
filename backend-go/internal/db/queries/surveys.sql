@@ -61,6 +61,38 @@ UPDATE rounds SET number = number WHERE id = ? AND opened_at IS NOT NULL AND clo
 -- name: CloseOpenRound :execrows
 UPDATE rounds SET closed_at = ? WHERE id = ? AND opened_at IS NOT NULL AND closed_at IS NULL;
 
+-- A draft's round, only while it is unsent, in the database: another tab may have sent it since this request read it.
+-- Writing holds SQLite's lock until commit, so the rest of the change can't interleave. 0 rows: already sent.
+-- name: HoldDraftRound :execrows
+UPDATE rounds SET number = number WHERE id = ? AND opened_at IS NULL;
+
+-- name: OpenDraftRound :execrows
+UPDATE rounds SET opened_at = ? WHERE id = ? AND opened_at IS NULL;
+
+-- name: SetSurveyDraft :exec
+UPDATE surveys SET title = ?, kind = ?, question = ? WHERE id = ?;
+
+-- name: SetSurveySent :exec
+UPDATE surveys SET title = ?, question = ?, created_at = ? WHERE id = ?;
+
+-- name: DeleteRoundItemsOf :exec
+DELETE FROM round_items WHERE round_id = ?;
+
+-- name: DeleteItemsOf :exec
+DELETE FROM items WHERE survey_id = ?;
+
+-- name: SetRoundItemText :exec
+UPDATE round_items SET text = ? WHERE round_id = ? AND item_id = ?;
+
+-- name: InsertSection :exec
+INSERT INTO round_sections (round_id, position, title, start) VALUES (?, ?, ?, ?);
+
+-- name: DeleteSectionsOf :exec
+DELETE FROM round_sections WHERE round_id = ?;
+
+-- name: RenameSection :exec
+UPDATE round_sections SET title = ? WHERE round_id = ? AND position = ?;
+
 -- name: DeleteAnswersOf :exec
 DELETE FROM answers WHERE round_id = ? AND user_id = ?;
 
