@@ -9,6 +9,7 @@
 package hub
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -191,6 +192,9 @@ func (c *Client) FetchSession(login Login) (Session, error) {
 	if status != http.StatusOK {
 		return Session{}, fmt.Errorf("%w: session answered %d", ErrUnavailable, status)
 	}
+	if !isJSON(body, '{') {
+		return Session{}, fmt.Errorf("%w: session answer unreadable", ErrUnavailable)
+	}
 	var answer struct {
 		Valid  bool        `json:"valid"`
 		Person *personJSON `json:"person"`
@@ -223,6 +227,9 @@ func (c *Client) FetchPeople(login Login) ([]Person, error) {
 	if status != http.StatusOK {
 		return nil, fmt.Errorf("%w: people answered %d", ErrUnavailable, status)
 	}
+	if !isJSON(body, '[') {
+		return nil, fmt.Errorf("%w: people answer unreadable", ErrUnavailable)
+	}
 	var items []personJSON
 	if err := json.Unmarshal(body, &items); err != nil {
 		return nil, fmt.Errorf("%w: people answer unreadable", ErrUnavailable)
@@ -236,6 +243,12 @@ func (c *Client) FetchPeople(login Login) ([]Person, error) {
 		people = append(people, person)
 	}
 	return people, nil
+}
+
+// isJSON is true when body starts with open: Python takes only an object (session) or a list (people), not null.
+func isJSON(body []byte, open byte) bool {
+	body = bytes.TrimSpace(body)
+	return len(body) > 0 && body[0] == open
 }
 
 func key(login Login) string {
@@ -260,9 +273,7 @@ func (c *Client) Session(login Login) (Session, error) {
 	k := key(login)
 	now := c.now()
 	c.mu.Lock()
-	if c.cache == nil {
-		c.cache, c.granted = map[string]entry{}, map[string]entry{}
-	}
+	c.ready()
 	for stale, e := range c.cache {
 		if now.Sub(e.at) >= CacheSeconds*time.Second {
 			delete(c.cache, stale)
@@ -297,6 +308,7 @@ func (c *Client) Session(login Login) (Session, error) {
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.ready()
 	var keep bool
 	if found.Person != nil {
 		keep = found.Access
@@ -315,12 +327,22 @@ func (c *Client) Session(login Login) (Session, error) {
 	return found, nil
 }
 
+// ready makes the maps; the caller holds c.mu. They are never set to nil again, so a Forget while the hub is asked
+// can't leave Session writing into nothing.
+func (c *Client) ready() {
+	if c.cache == nil {
+		c.cache, c.granted = map[string]entry{}, map[string]entry{}
+	}
+}
+
 // Forget drops the kept answers for one login (logging out), or all of them when login is nil (tests).
 func (c *Client) Forget(login *Login) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.ready()
 	if login == nil {
-		c.cache, c.granted = nil, nil
+		clear(c.cache)
+		clear(c.granted)
 		return
 	}
 	k := key(*login)

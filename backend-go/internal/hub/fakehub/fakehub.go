@@ -114,10 +114,13 @@ func (h *Hub) Add(name, role string, opts ...Option) string {
 
 func (h *Hub) update(name string, change func(*hub.Person)) {
 	h.mu.Lock()
-	if p, ok := h.people[name]; ok {
-		change(&p)
-		h.people[name] = p
+	p, ok := h.people[name]
+	if !ok {
+		h.mu.Unlock()
+		panic("fakehub: no such person: " + name)
 	}
+	change(&p)
+	h.people[name] = p
 	h.mu.Unlock()
 	h.changed()
 }
@@ -138,11 +141,14 @@ func (h *Hub) RemoveAccess(name string) {
 
 func (h *Hub) Rename(old, new string) {
 	h.mu.Lock()
-	if p, ok := h.people[old]; ok {
-		delete(h.people, old)
-		p.Name = new
-		h.people[new] = p
+	p, ok := h.people[old]
+	if !ok {
+		h.mu.Unlock()
+		panic("fakehub: no such person: " + old)
 	}
+	delete(h.people, old)
+	p.Name = new
+	h.people[new] = p
 	for _, names := range []map[string]bool{h.access, h.renewing} {
 		if names[old] {
 			delete(names, old)
@@ -245,7 +251,11 @@ func (h *Hub) answer(path string, headers map[string]string) (int, any) {
 			listed = append(listed, h.people[name])
 		}
 		sort.Slice(listed, func(i, j int) bool {
-			return strings.ToLower(strings.TrimSpace(listed[i].Name)) < strings.ToLower(strings.TrimSpace(listed[j].Name))
+			a, b := strings.ToLower(strings.TrimSpace(listed[i].Name)), strings.ToLower(strings.TrimSpace(listed[j].Name))
+			if a != b {
+				return a < b
+			}
+			return listed[i].Name < listed[j].Name
 		})
 		out := make([]map[string]any, 0, len(listed))
 		for _, p := range listed {

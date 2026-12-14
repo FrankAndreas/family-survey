@@ -472,3 +472,48 @@ func TestTheAddressesFromTheSettings(t *testing.T) {
 		t.Fatalf("public defaults to the hub URL: %q", client.PublicURL())
 	}
 }
+
+func TestForgettingEverythingWhileTheHubIsAsked(t *testing.T) {
+	client, fake, _ := setup()
+	lena := home(fake.Add("Lena", "CHILD"))
+	inner := client.Transport
+	client.Transport = func(path string, headers map[string]string) (int, []byte, error) {
+		client.Forget(nil) // a change in the fake, while the request is on its way
+		return inner(path, headers)
+	}
+	for _, login := range []hub.Login{lena, home("made-up")} {
+		if _, err := client.Session(login); err != nil {
+			t.Fatalf("%v", err)
+		}
+	}
+	if s, err := client.Session(lena); err != nil || !s.Access {
+		t.Fatalf("%+v, %v", s, err)
+	}
+}
+
+func TestTheGraceEndsAtTheHour(t *testing.T) {
+	client, fake, clk := setup()
+	lena := home(fake.Add("Lena", "CHILD"))
+	client.Session(lena)
+	fake.Down(true)
+	clk.advance(hub.GraceSeconds*time.Second - time.Nanosecond)
+	if s, err := client.Session(lena); err != nil || !s.Access {
+		t.Fatalf("one nanosecond before the hour: %+v, %v", s, err)
+	}
+}
+
+func TestAnAnswerThatIsNotAnObjectOrListIsUnavailable(t *testing.T) {
+	client := &hub.Client{Transport: func(path string, _ map[string]string) (int, []byte, error) {
+		return 200, []byte("null"), nil
+	}}
+	if _, err := client.FetchSession(home("tok")); !errors.Is(err, hub.ErrUnavailable) {
+		t.Fatalf("session null: %v", err)
+	}
+	if _, err := client.FetchPeople(home("tok")); !errors.Is(err, hub.ErrUnavailable) {
+		t.Fatalf("people null: %v", err)
+	}
+	client.Transport = func(string, map[string]string) (int, []byte, error) { return 200, []byte(`{"valid": false}`), nil }
+	if _, err := client.FetchPeople(home("tok")); !errors.Is(err, hub.ErrUnavailable) {
+		t.Fatalf("people object: %v", err)
+	}
+}
