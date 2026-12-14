@@ -70,6 +70,7 @@ export const pictureResults: ResultsOut = {
                 { item_id: 20, text: 'Strand / Berge', picture_a: 'p-strand', picture_b: 'p-berge', label_a: 'Strand', label_b: 'Berge' },
                 { item_id: 22, text: '', picture_a: 'p-katze', picture_b: 'p-hund', label_a: '', label_b: '' },
             ],
+            sections: [],
             answers: [
                 answer(lena, 20, 'a'),
                 answer(tim, 20, 'a'),
@@ -89,6 +90,7 @@ export const pictureResults: ResultsOut = {
                 { item_id: 20, text: 'Meer / Berge', picture_a: 'p-strand', picture_b: 'p-berge', label_a: 'Meer', label_b: 'Berge' },
                 { item_id: 23, text: 'Pizza / Pasta', picture_a: 'p-pizza', picture_b: 'p-pasta', label_a: 'Pizza', label_b: 'Pasta' },
             ],
+            sections: [],
             answers: [answer(lena, 20, 'b', true), answer(lena, 23, 'a')],
         },
     ],

@@ -22,6 +22,7 @@ export const survey: SurveyView = {
             { item_id: 10, text: 'Wandern', changed_at: '2026-12-01T10:00:00Z', previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
             { item_id: 11, text: 'See', changed_at: '2026-12-01T10:00:00Z', previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
         ],
+        sections: [],
     },
     my_answers: null,
     my_submitted_at: null,

@@ -2,7 +2,7 @@ import api from './api';
 
 // The limits the form and the import check, read from the backend's import schema (/api/survey-schema): the backend
 // keeps them in one place (limits.py), so the page keeps no copy of its own
-export type Limits = { maxTitle: number; maxItem: number; maxItems: number; minItems: number };
+export type Limits = { maxTitle: number; maxItem: number; maxItems: number; minItems: number; maxSections: number; maxSectionTitle: number };
 export type LoadedSchema = { schema: object; text: string; limits: Limits };
 
 const number = (value: unknown, where: string): number => {
@@ -10,16 +10,30 @@ const number = (value: unknown, where: string): number => {
     return value;
 };
 
-type Shape = { properties?: { title?: { maxLength?: unknown }; items?: { maxItems?: unknown; minItems?: unknown; items?: { maxLength?: unknown } } } };
+type Shape = {
+    'x-min-entries'?: unknown;
+    properties?: {
+        title?: { maxLength?: unknown };
+        items?: { maxItems?: unknown; items?: { maxLength?: unknown } };
+        sections?: { maxItems?: unknown; items?: { $ref?: unknown } };
+    };
+    $defs?: Record<string, { properties?: { title?: { maxLength?: unknown } } }>;
+};
 
 // A schema that lost a limit is an error, never limits of undefined (which would let every form through)
 export function limitsOf(schema: object): Limits {
-    const props = (schema as Shape).properties;
+    const shape = schema as Shape;
+    const props = shape.properties;
+    // A section is described once, under $defs, and referred to
+    const ref = props?.sections?.items?.$ref;
+    const section = typeof ref === 'string' ? shape.$defs?.[ref.split('/').pop() ?? ''] : undefined;
     return {
         maxTitle: number(props?.title?.maxLength, 'title.maxLength'),
         maxItem: number(props?.items?.items?.maxLength, 'items.items.maxLength'),
         maxItems: number(props?.items?.maxItems, 'items.maxItems'),
-        minItems: number(props?.items?.minItems, 'items.minItems'),
+        minItems: number(shape['x-min-entries'], 'x-min-entries'),
+        maxSections: number(props?.sections?.maxItems, 'sections.maxItems'),
+        maxSectionTitle: number(section?.properties?.title?.maxLength, 'sections.items.title.maxLength'),
     };
 }
 

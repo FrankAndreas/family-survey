@@ -27,6 +27,7 @@ export const open: SurveyView = {
             { item_id: 10, text: 'Wandern', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
             { item_id: 11, text: 'See', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
         ],
+        sections: [],
     },
     my_answers: null,
     my_submitted_at: null,
@@ -41,7 +42,7 @@ export const open: SurveyView = {
 export const closed: SurveyView = { ...open, round: { ...open.round, closed_at: '2026-12-02T10:00:00Z' } };
 
 // What the forms in the tests send
-export const newBody = { title: 'Ferien', kind: 'yes_no', items: ['Berge', 'Meer'], pairs: [], participants: [2] };
+export const newBody = { title: 'Ferien', kind: 'yes_no', items: ['Berge', 'Meer'], pairs: [], sections: [], participants: [2] };
 export const againBody = {
     title: 'Wochenende',
     items: [
@@ -49,6 +50,7 @@ export const againBody = {
         { item_id: 11, text: 'See' },
         { item_id: null, text: 'Museum' },
     ],
+    sections: [],
     pairs: [],
     participants: [2, 3],
 };

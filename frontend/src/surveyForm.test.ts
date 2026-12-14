@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answeredCount, initialState, toBody, toDraftBody, validate, validateDraft, type FormState } from './surveyForm';
+import { answeredCount, emptySection, initialState, toBody, toDraftBody, validate, validateDraft, type FormState } from './surveyForm';
 import type { SurveyView } from './surveys';
 import { LIMITS } from './surveySchema.test-helper';
 import { PICTURE_LIMITS } from './pictures.test-helper';
@@ -31,6 +31,7 @@ const view: SurveyView = {
             { item_id: 10, text: 'Wandern', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
             { item_id: 11, text: 'See', changed_at: null, previous_text: null, changed_since_my_submit: false, picture_a: null, picture_b: null, label_a: null, label_b: null },
         ],
+        sections: [],
     },
     my_answers: null,
     my_submitted_at: null,
@@ -45,6 +46,7 @@ const valid: FormState = {
     kind: 'yes_no',
     question: '',
     pairs: [],
+    sections: [],
 };
 const withItems = (texts: string[]): FormState => ({
     ...valid,
@@ -122,6 +124,7 @@ describe('toBody', () => {
             kind: 'yes_no',
             items: ['Meer'],
             pairs: [],
+            sections: [],
             participants: [2],
         });
     });
@@ -156,6 +159,7 @@ describe('toBody', () => {
                 { item_id: 11, text: 'See' },
                 { item_id: null, text: 'Museum' },
             ],
+            sections: [],
             pairs: [],
             participants: [2, 3],
         });
@@ -245,6 +249,7 @@ describe('toBody pictures', () => {
             question: 'Welches?',
             items: [],
             pairs: [{ picture_a: 'p1', picture_b: 'p2', label_a: 'Strand', label_b: '' }],
+            sections: [],
             participants: [2],
         });
     });
@@ -291,6 +296,7 @@ describe('picture surveys: editing and sending again', () => {
                 { item_id: 21, picture_a: 'p-neu', picture_b: 'p-hund', label_a: 'Neu', label_b: '' },
                 { item_id: null, picture_a: 'p-x', picture_b: 'p-y', label_a: 'X', label_b: '' },
             ],
+            sections: [],
             participants: [2, 3, 4],
         });
     });
@@ -316,7 +322,7 @@ describe('validateDraft', () => {
 
 describe('toDraftBody', () => {
     it('yes/no: trimmed texts, no people', () =>
-        expect(toDraftBody(withItems([' Meer ', '']))).toEqual({ title: 'Ferien', kind: 'yes_no', items: ['Meer', ''], question: null, pairs: [] }));
+        expect(toDraftBody(withItems([' Meer ', '']))).toEqual({ title: 'Ferien', kind: 'yes_no', items: ['Meer', ''], question: null, pairs: [], sections: [] }));
     it('pictures: a pair with one picture keeps the other empty', () =>
         expect(toDraftBody(pictures({ pairs: [pairOf('p1', null)] }))).toEqual({
             title: 'Ferien',
@@ -324,6 +330,7 @@ describe('toDraftBody', () => {
             items: [],
             question: 'Welches?',
             pairs: [{ picture_a: 'p1', picture_b: null, label_a: '', label_b: '' }],
+            sections: [],
         }));
 });
 
@@ -336,4 +343,46 @@ describe('initialState for a draft', () => {
     });
     it('an empty picture draft gets one empty pair', () =>
         expect(initialState('draft', { ...empty, kind: 'pictures', question: '' }).pairs).toHaveLength(1));
+});
+
+const heading = (title: string, start: number, position: number | null = null) => ({ key: `h-${title}-${start}`, position, title, start });
+
+describe('sections', () => {
+    const sectioned: FormState = { ...withItems(['Hotel', 'Camping', 'Kochen']), sections: [heading('Unterkunft', 0), heading('Essen', 2)] };
+    it('a sectioned form passes', () => expect(validate(sectioned, LIMITS)).toEqual([]));
+    it('validate flags section_empty, a blank or too long title and too many sections', () => {
+        expect(validate({ ...sectioned, sections: [heading('A', 0), heading('Leer', 3)] }, LIMITS)).toEqual(['section_empty']);
+        expect(validate({ ...sectioned, sections: [heading('  ', 0)] }, LIMITS)).toEqual(['section_title_missing']);
+        expect(validate({ ...sectioned, sections: [heading('x'.repeat(LIMITS.maxSectionTitle + 1), 0)] }, LIMITS)).toEqual(['section_title_too_long']);
+        const many = Array.from({ length: LIMITS.maxSections + 1 }, (_, i) => heading(`S${i}`, 0));
+        expect(validate({ ...sectioned, sections: many }, LIMITS)).toContain('too_many_sections');
+    });
+    it('emptySection names the first empty one', () => {
+        expect(emptySection({ ...sectioned, sections: [heading('A', 0), heading('Leer', 3)] })).toBe('Leer');
+        expect(emptySection(sectioned)).toBeNull();
+    });
+    it('validateDraft allows an empty section, not a blank title', () => {
+        expect(validateDraft({ ...sectioned, sections: [heading('A', 0), heading('Leer', 3)] }, LIMITS)).toEqual([]);
+        expect(validateDraft({ ...sectioned, sections: [heading(' ', 0)] }, LIMITS)).toEqual(['section_title_missing']);
+    });
+    it('toBody new, again and the draft body carry the sections, titles trimmed', () => {
+        const state = { ...sectioned, sections: [heading(' Unterkunft ', 0), heading('Essen', 2)] };
+        const expected = [{ title: 'Unterkunft', start: 0 }, { title: 'Essen', start: 2 }];
+        expect(toBody('new', state).sections).toEqual(expected);
+        expect(toBody('again', state).sections).toEqual(expected);
+        expect(toDraftBody(state).sections).toEqual(expected);
+    });
+    it('toBody edit sends the renamed sections only, by position', () => {
+        const open: SurveyView = { ...view, round: { ...view.round, sections: [{ position: 0, title: 'Berge', start: 0 }, { position: 1, title: 'See', start: 1 }] } };
+        const state = initialState('edit', open);
+        expect(toBody('edit', state, open).sections).toBeUndefined();
+        state.sections = state.sections.map((s) => (s.position === 1 ? { ...s, title: ' Wasser ' } : s));
+        expect(toBody('edit', state, open).sections).toEqual([{ position: 1, title: 'Wasser' }]);
+    });
+    it('initialState again maps sections', () => {
+        const closed: SurveyView = { ...view, round: { ...view.round, closed_at: '2026-12-02T10:00:00Z', sections: [{ position: 0, title: 'Draussen', start: 1 }] } };
+        const state = initialState('again', closed);
+        expect(state.sections.map((s) => [s.title, s.start, s.position])).toEqual([['Draussen', 1, 0]]);
+        expect(initialState('new').sections).toEqual([]);
+    });
 });

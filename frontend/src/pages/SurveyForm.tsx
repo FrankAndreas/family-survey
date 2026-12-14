@@ -8,7 +8,7 @@ import ItemListEditor from '../components/ItemListEditor';
 import PairListEditor from '../components/PairListEditor';
 import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
 import { loadPictureLimits, type PictureLimits } from '../pictures';
-import { answeredCount, initialState, newItem, newPair, toBody, toDraftBody, validate, validateDraft, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
+import { answeredCount, emptySection, initialState, newItem, newPair, toBody, toDraftBody, validate, validateDraft, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
 import { loadSchema, type Limits } from '../surveySchema';
 import { createDraft, createSurvey, deleteSurvey, editRound, getPeople, getSurvey, saveDraft, sendAgain, sendDraft, type PersonOut, type SurveyView } from '../surveys';
 import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
@@ -19,6 +19,8 @@ const maxOf = (code: FormError, limits: Limits | null, picture: PictureLimits | 
         title_too_long: limits?.maxTitle,
         item_too_long: limits?.maxItem,
         too_many_items: limits?.maxItems,
+        too_many_sections: limits?.maxSections,
+        section_title_too_long: limits?.maxSectionTitle,
         question_too_long: picture?.max_question,
         too_many_pairs: picture?.max_pairs,
         label_too_long: picture?.max_label,
@@ -260,6 +262,11 @@ export default function SurveyForm() {
             question: state.question || (kind === 'pictures' ? t('form.defaultQuestion') : ''),
             items: kind === 'yes_no' && state.items.length === 0 ? [newItem()] : state.items,
             pairs: kind === 'pictures' && state.pairs.length === 0 ? [newPair()] : state.pairs,
+            // The headings stay, within the list switched to
+            sections: state.sections.map((s) => ({
+                ...s,
+                start: Math.min(s.start, kind === 'pictures' ? Math.max(state.pairs.length, 1) : Math.max(state.items.length, 1)),
+            })),
         });
     const pictures = state.kind === 'pictures';
     const heading = ({ new: 'form.newTitle', edit: 'form.editTitle', again: 'form.againTitle', draft: 'form.draftTitle' } as const)[mode];
@@ -327,10 +334,12 @@ export default function SurveyForm() {
                         {pictureLimits && (
                             <PairListEditor
                                 pairs={state.pairs}
+                                sections={state.sections}
+                                maxSections={limits?.maxSections ?? null}
                                 limits={pictureLimits}
                                 locked={mode === 'edit'}
                                 answeredAfterChange={labelsChangedFor}
-                                onChange={(pairs) => setState((current) => ({ ...current!, pairs }))}
+                                onChange={(pairs, sections) => setState((current) => ({ ...current!, pairs, sections }))}
                             />
                         )}
                     </fieldset>
@@ -340,10 +349,12 @@ export default function SurveyForm() {
                 <legend className="font-medium">{t('form.items')}</legend>
                 <ItemListEditor
                     items={state.items}
+                    sections={state.sections}
                     fixed={mode === 'edit'}
                     maxItems={limits?.maxItems ?? null}
+                    maxSections={limits?.maxSections ?? null}
                     answeredAfterChange={answeredAfterChange}
-                    onChange={(items) => setState({ ...state, items })}
+                    onChange={(items, sections) => setState({ ...state, items, sections })}
                 />
             </fieldset>
             )}
@@ -359,7 +370,7 @@ export default function SurveyForm() {
             {problems.length > 0 && (
                 <ul role="alert" className={`${ERROR} list-inside list-disc`}>
                     {problems.map((code) => (
-                        <li key={code}>{t(`errors.${code}`, { max: maxOf(code, limits, pictureLimits) })}</li>
+                        <li key={code}>{t(`errors.${code}`, { max: maxOf(code, limits, pictureLimits), title: emptySection(state) ?? '' })}</li>
                     ))}
                 </ul>
             )}

@@ -15,13 +15,14 @@ afterEach(() => {
 });
 
 describe('limitsOf', () => {
-    it('reads the four limits from the schema', () => {
-        expect(mod.limitsOf(sampleSchema({ maxTitle: 50, maxItem: 80, maxItems: 7, minItems: 2 }))).toEqual({
-            maxTitle: 50,
-            maxItem: 80,
-            maxItems: 7,
-            minItems: 2,
-        });
+    it('reads the limits from the schema, the section ones from its $defs', () => {
+        const limits = { maxTitle: 50, maxItem: 80, maxItems: 7, minItems: 2, maxSections: 4, maxSectionTitle: 25 };
+        expect(mod.limitsOf(sampleSchema(limits))).toEqual(limits);
+    });
+    it('refuses a schema without the section title limit', () => {
+        const broken = sampleSchema() as { $defs: { ImportSection: { properties: Record<string, unknown> } } };
+        delete broken.$defs.ImportSection.properties.title;
+        expect(() => mod.limitsOf(broken)).toThrow();
     });
     it('refuses a schema without maxItems, instead of giving undefined limits', () => {
         const broken = sampleSchema() as { properties: { items: Record<string, unknown> } };

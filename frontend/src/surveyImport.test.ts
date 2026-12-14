@@ -84,3 +84,44 @@ describe('toFormState', () => {
         expect(toFormState('Keine Ahnung', family, LIMITS)).toEqual({ state: null, unknownNames: [], errors: ['import_not_json'] });
     });
 });
+
+describe('toFormState with sections', () => {
+    const grouped = JSON.stringify({
+        title: 'Sommerferien',
+        items: ['Egal wo'],
+        sections: [
+            { title: 'Unterkunft', items: ['Hotel', 'Camping'] },
+            { title: 'Essen', items: ['Selber kochen'] },
+        ],
+    });
+    it('imports sections after plain items', () => {
+        const { state, errors } = toFormState(grouped, family, LIMITS);
+        expect(errors).toEqual([]);
+        expect(state!.items.map((i) => i.text)).toEqual(['Egal wo', 'Hotel', 'Camping', 'Selber kochen']);
+        expect(state!.sections.map((s) => [s.title, s.start, s.position])).toEqual([
+            ['Unterkunft', 1, null],
+            ['Essen', 3, null],
+        ]);
+    });
+    it('only sections, no plain items, is fine', () => {
+        const { state, errors } = toFormState(JSON.stringify({ title: 'T', sections: [{ title: 'A', items: ['x'] }] }), family, LIMITS);
+        expect(errors).toEqual([]);
+        expect(state!.sections.map((s) => s.start)).toEqual([0]);
+    });
+    it('sections count toward maxItems', () => {
+        const items = Array.from({ length: LIMITS.maxItems }, (_, i) => `p${i}`);
+        const { errors } = toFormState(JSON.stringify({ title: 'T', items, sections: [{ title: 'A', items: ['mehr'] }] }), family, LIMITS);
+        expect(errors).toContain('too_many_items');
+    });
+    it('neither items nor sections asks for items', () => {
+        expect(toFormState('{"title":"T"}', family, LIMITS).errors).toContain('items_missing');
+    });
+    it('refuses sections of the wrong shape', () => {
+        expect(toFormState('{"title":"T","sections":[{"title":"A"}]}', family, LIMITS).errors).toEqual(['import_bad_shape']);
+        expect(toFormState('{"title":"T","sections":"A"}', family, LIMITS).errors).toEqual(['import_bad_shape']);
+    });
+    it('an empty imported section is flagged like a typed one', () => {
+        const { errors } = toFormState('{"title":"T","items":["a"],"sections":[{"title":"Leer","items":[]}]}', family, LIMITS);
+        expect(errors).toContain('section_empty');
+    });
+});

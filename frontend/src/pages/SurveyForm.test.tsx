@@ -14,6 +14,7 @@ import { failure } from './Answer.test-helper';
 import SurveyForm from './SurveyForm';
 import { pictureClosed, pictureOpen, QUESTION } from './Pictures.test-helper';
 import { againBody, closed, DRAFT_TITLE, draftView, newBody, open, people, participantOnly } from './SurveyForm.test-helper';
+import { SECTION_TITLE } from '../sections.test-helper';
 
 vi.mock('../surveys', async (original) => ({
     ...(await original<typeof import('../surveys')>()),
@@ -143,6 +144,25 @@ describe('people chips', () => {
 });
 
 describe('new mode', () => {
+    it('starts a survey with headings; an empty heading is named and holds it back', async () => {
+        createSurvey.mockResolvedValue('n1');
+        const user = userEvent.setup();
+        show('/new');
+        await screen.findByRole('button', { name: /Admin/ });
+        await user.type(screen.getByLabelText('Titel'), 'Ferien');
+        await user.type(screen.getByLabelText('Punkt 1'), 'Meer');
+        await user.click(chip('Lena'));
+        await user.click(screen.getByRole('button', { name: '+ Abschnitt' }));
+        await user.type(screen.getByRole('textbox', { name: 'Abschnitt 1' }), SECTION_TITLE);
+        await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(`Der Abschnitt «${SECTION_TITLE}» hat keine Punkte.`);
+        expect(createSurvey).not.toHaveBeenCalled();
+        await user.click(screen.getByRole('button', { name: /Punkt hinzufügen/ }));
+        await user.type(screen.getByLabelText('Punkt 2'), 'Berge');
+        await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
+        expect(createSurvey).toHaveBeenCalledWith({ ...newBody, items: ['Meer', 'Berge'], sections: [{ title: SECTION_TITLE, start: 1 }] });
+    });
+
     it('starts with the author unticked, shows what is missing, then saves', async () => {
         createSurvey.mockResolvedValue('n1');
         const user = userEvent.setup();
@@ -183,7 +203,7 @@ describe('drafts', () => {
         await user.type(await screen.findByLabelText('Punkt 1'), 'Zoo');
         await user.click(chip('Lena'));
         await user.click(saveButton());
-        expect(createDraft).toHaveBeenCalledWith({ title: '', kind: 'yes_no', items: ['Zoo'], question: null, pairs: [] });
+        expect(createDraft).toHaveBeenCalledWith({ title: '', kind: 'yes_no', items: ['Zoo'], question: null, pairs: [], sections: [] });
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/d1/draft'));
     });
 
@@ -225,7 +245,7 @@ describe('drafts', () => {
         await user.type(screen.getByLabelText('Titel'), DRAFT_TITLE);
         await user.click(chip('Lena'));
         await user.click(sendButton());
-        expect(saveDraft).toHaveBeenCalledWith('d1', { title: DRAFT_TITLE, kind: 'yes_no', items: ['Wandern'], question: null, pairs: [] });
+        expect(saveDraft).toHaveBeenCalledWith('d1', { title: DRAFT_TITLE, kind: 'yes_no', items: ['Wandern'], question: null, pairs: [], sections: [] });
         expect(sendDraft).toHaveBeenCalledWith('d1', [2]);
         await waitFor(() => expect(router.state.location.pathname).toBe('/s/d1/results'));
     });
@@ -525,6 +545,7 @@ describe('picture surveys: edit and send again', () => {
                     { item_id: 20, picture_a: 'p-strand', picture_b: 'p-berge', label_a: 'Meer', label_b: 'Berge' },
                     { item_id: 21, picture_a: 'p-katze', picture_b: 'p-hund', label_a: '', label_b: '' },
                 ],
+                sections: [],
                 participants: [2, 3, 4],
             }),
         );
@@ -563,6 +584,7 @@ describe('picture surveys: edit and send again', () => {
                 question: QUESTION,
                 items: [],
                 pairs: [{ item_id: 20, picture_a: pizza.id, picture_b: 'p-berge', label_a: 'Pizza', label_b: 'Berge' }],
+                sections: [],
                 participants: [2, 3, 4],
             }),
         );

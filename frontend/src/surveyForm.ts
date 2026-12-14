@@ -1,4 +1,5 @@
 import type { PictureLimits } from './pictures';
+import { fromRound, groups, type FormSection } from './sections';
 import type { Limits } from './surveySchema';
 import type { AgainIn, DraftIn, RoundEditIn, SurveyIn, SurveyView } from './surveys';
 
@@ -17,6 +18,8 @@ export type FormState = {
     kind: SurveyKind;
     question: string;
     pairs: FormPair[];
+    // Headings over items (yes/no) or pairs (pictures), see sections.ts
+    sections: FormSection[];
 };
 
 let counter = 0;
@@ -32,7 +35,7 @@ const slotOf = (pictureId: string | null, label: string | null): SlotValue | nul
     pictureId ? { pictureId, label: label ?? '', category: '' } : null;
 
 export function initialState(mode: Mode, view?: SurveyView): FormState {
-    if (mode === 'new' || !view) return { title: '', items: [newItem()], participants: [], kind: 'yes_no', question: '', pairs: [] };
+    if (mode === 'new' || !view) return { title: '', items: [newItem()], participants: [], kind: 'yes_no', question: '', pairs: [], sections: [] };
     const pictures = view.kind === 'pictures';
     const state: FormState = {
         title: view.title,
@@ -47,6 +50,7 @@ export function initialState(mode: Mode, view?: SurveyView): FormState {
                   b: slotOf(item.picture_b, item.label_b),
               }))
             : [],
+        sections: fromRound(view.round.sections),
         participants:
             mode === 'again' ? [...(view.default_participants ?? [])] : (view.participants ?? []).map((p) => p.person.id),
     };
@@ -73,7 +77,29 @@ export type FormError =
     | 'pair_same_picture'
     | 'pairs_duplicate'
     | 'label_too_long'
-    | 'category_too_long';
+    | 'category_too_long'
+    | 'too_many_sections'
+    | 'section_title_missing'
+    | 'section_title_too_long'
+    | 'section_empty';
+
+const rowsOf = (state: FormState) => (state.kind === 'pictures' ? state.pairs.length : state.items.length);
+
+// The first heading without entries (its title, for the message), null when every section has some
+export function emptySection(state: FormState): string | null {
+    const empty = groups(state.sections, rowsOf(state)).find((g) => g.section && g.from === g.to);
+    return empty?.section?.title.trim() ?? null;
+}
+
+// What every survey's headings must meet; empty sections only matter when sending
+function checkSections(state: FormState, limits: Limits, found: Set<FormError>, sending: boolean): void {
+    if (state.sections.length > limits.maxSections) found.add('too_many_sections');
+    for (const { title } of state.sections) {
+        if (!title.trim()) found.add('section_title_missing');
+        else if (size(title.trim()) > limits.maxSectionTitle) found.add('section_title_too_long');
+    }
+    if (sending && emptySection(state) !== null) found.add('section_empty');
+}
 
 // Error codes, the names the backend uses; each at most once. The limits come from the served schema (surveySchema),
 // counted in code points with the texts trimmed, as the backend counts
@@ -83,6 +109,7 @@ export function validate(state: FormState, limits: Limits, picture?: PictureLimi
     if (!title) found.add('title_empty');
     else if (size(title) > limits.maxTitle) found.add('title_too_long');
     if (state.participants.length === 0) found.add('participants_missing');
+    checkSections(state, limits, found, true);
     if (state.kind === 'pictures') return [...checkPictures(state, picture, found)];
     const texts = state.items.map((item) => item.text.trim());
     if (texts.length < limits.minItems) found.add('items_missing');
@@ -98,6 +125,7 @@ export function validate(state: FormState, limits: Limits, picture?: PictureLimi
 export function validateDraft(state: FormState, limits: Limits, picture?: PictureLimits): FormError[] {
     const found = new Set<FormError>();
     if (size(state.title.trim()) > limits.maxTitle) found.add('title_too_long');
+    checkSections(state, limits, found, false);
     if (state.kind === 'pictures') {
         if (picture && size(state.question.trim()) > picture.max_question) found.add('question_too_long');
         const filled = state.pairs.filter((pair) => pair.a || pair.b);
@@ -143,6 +171,8 @@ function checkPictures(state: FormState, limits: PictureLimits | undefined, foun
     return found;
 }
 
+const sectionsBody = (state: FormState) => state.sections.map((s) => ({ title: s.title.trim(), start: s.start }));
+
 const pairBody = (pair: FormPair) => ({
     picture_a: pair.a!.pictureId,
     picture_b: pair.b!.pictureId,
@@ -165,8 +195,9 @@ export function toDraftBody(state: FormState): DraftIn {
                 label_a: pair.a?.label.trim() ?? '',
                 label_b: pair.b?.label.trim() ?? '',
             })),
+            sections: sectionsBody(state),
         };
-    return { title, kind: 'yes_no', items: state.items.map((item) => item.text.trim()), question: null, pairs: [] };
+    return { title, kind: 'yes_no', items: state.items.map((item) => item.text.trim()), question: null, pairs: [], sections: sectionsBody(state) };
 }
 
 export function toBody(mode: 'new', state: FormState): SurveyIn;
@@ -177,18 +208,19 @@ export function toBody(mode: Mode, state: FormState, view?: SurveyView): SurveyI
     const pictures = state.kind === 'pictures';
     const items = state.items.map((item) => ({ item_id: item.itemId, text: item.text.trim() }));
     if (mode === 'new' && pictures)
-        return { title, kind: 'pictures', question: state.question.trim(), items: [], pairs: state.pairs.map(pairBody), participants: state.participants };
+        return { title, kind: 'pictures', question: state.question.trim(), items: [], pairs: state.pairs.map(pairBody), sections: sectionsBody(state), participants: state.participants };
     if (mode === 'new')
-        return { title, kind: 'yes_no', items: items.map((item) => item.text), pairs: [], participants: state.participants };
+        return { title, kind: 'yes_no', items: items.map((item) => item.text), pairs: [], sections: sectionsBody(state), participants: state.participants };
     if (mode === 'again' && pictures)
         return {
             title,
             question: state.question.trim(),
             items: [],
             pairs: state.pairs.map((pair) => ({ item_id: pair.itemId, ...pairBody(pair) })),
+            sections: sectionsBody(state),
             participants: state.participants,
         };
-    if (mode === 'again') return { title, items, pairs: [], participants: state.participants };
+    if (mode === 'again') return { title, items, pairs: [], sections: sectionsBody(state), participants: state.participants };
     const before = view!.round.items;
     const reworded = items.some((item, i) => item.text !== before[i]?.text);
     const had = (view!.participants ?? []).map((p) => p.person.id);
@@ -197,6 +229,12 @@ export function toBody(mode: Mode, state: FormState, view?: SurveyView): SurveyI
         remove: had.filter((id) => !state.participants.includes(id)),
     };
     if (title !== view!.title) body.title = title;
+    // An open round's headings can only be renamed: each one named by its place in the round
+    const renamed = state.sections
+        .filter((s) => s.position !== null)
+        .map((s) => ({ position: s.position!, title: s.title.trim() }))
+        .filter(({ position, title }) => view!.round.sections.find((s) => s.position === position)?.title !== title);
+    if (renamed.length > 0) body.sections = renamed;
     if (pictures) {
         const question = state.question.trim();
         if (question !== (view!.question ?? '')) body.question = question;
