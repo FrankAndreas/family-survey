@@ -136,7 +136,10 @@ describe('results page', () => {
             .getAllByRole('row')
             .slice(1)
             .map((tr) => tr.querySelector('th')!.textContent);
-        expect(firstCells).toEqual([FOOD, 'Pizza', 'Wandern', OUT, 'See', 'Kino', 'Zoo']);
+        // Zoo was last asked without a heading: it is set apart, never shown under the section before it
+        expect(firstCells).toEqual([FOOD, 'Pizza', 'Wandern', OUT, 'See', 'Kino', 'Ohne Abschnitt', 'Zoo']);
+        // The title stays in view while the table is scrolled sideways (the heading cell spans every round)
+        expect(within(screen.getByRole('table')).getByText(FOOD)).toHaveClass('sticky');
     });
 
     it('tapping a cell shows the names per answer, old wording marked', async () => {

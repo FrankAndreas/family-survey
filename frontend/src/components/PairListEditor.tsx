@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PictureLimits } from '../pictures';
 import { addSection, canMoveItem, moveItem, onItemRemoved, type FormSection } from '../sections';
 import { newPair, type FormPair } from '../surveyForm';
-import SectionHeadings from './SectionHeadings';
+import SectionRow from './SectionRow';
 import { BUTTON_SECONDARY } from '../ui';
 import PictureSlot from './PictureSlot';
 
@@ -31,9 +31,11 @@ export default function PairListEditor({ pairs, sections, onChange, limits, maxS
     useEffect(() => {
         latest.current = { pairs, sections };
     });
-    const change = (nextPairs: FormPair[], nextSections: FormSection[] = latest.current.sections) => {
-        latest.current = { pairs: nextPairs, sections: nextSections };
-        onChange(nextPairs, nextSections);
+    // Either part left out: the newest of it
+    const change = (nextPairs?: FormPair[], nextSections?: FormSection[]) => {
+        const next = { pairs: nextPairs ?? latest.current.pairs, sections: nextSections ?? latest.current.sections };
+        latest.current = next;
+        onChange(next.pairs, next.sections);
     };
     const set = (key: string, patch: Partial<FormPair>) => change(latest.current.pairs.map((p) => (p.key === key ? { ...p, ...patch } : p)));
     // Across a heading the pair changes section and keeps its place
@@ -41,14 +43,17 @@ export default function PairListEditor({ pairs, sections, onChange, limits, maxS
         const next = moveItem(latest.current.pairs, latest.current.sections, from, by);
         change(next.items, next.sections);
     };
-    const headings = (at: number) => (
-        <SectionHeadings key={`headings-${at}`} sections={sections} length={pairs.length} at={at} fixed={locked} onChange={(next) => change(latest.current.pairs, next)} />
-    );
+    const changeSections = (next: FormSection[]) => change(undefined, next);
+    // The headings starting at one place in the list, as rows of the list itself (see SectionRow)
+    const headings = (at: number) =>
+        sections
+            .filter((section) => section.start === at)
+            .map((section) => <SectionRow key={section.key} section={section} sections={sections} length={pairs.length} fixed={locked} onChange={changeSections} />);
     return (
         <div className="space-y-3">
             <ul className="space-y-4">
-                {pairs.map((pair, i) => [
-                    headings(i),
+                {pairs.flatMap((pair, i) => [
+                    ...headings(i),
                     <li key={pair.key} className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                             <h3 className="font-medium">{t('form.pair', { n: i + 1 })}</h3>

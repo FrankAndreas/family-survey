@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { addSection, canMoveItem, moveItem, onItemRemoved, type FormSection } from '../sections';
 import { newItem, type FormItem } from '../surveyForm';
-import SectionHeadings from './SectionHeadings';
+import SectionRow from './SectionRow';
 import { BUTTON_SECONDARY, INPUT } from '../ui';
 
 type Props = {
@@ -28,14 +28,19 @@ export default function ItemListEditor({ items, sections, onChange, fixed = fals
         const next = moveItem(items, sections, from, by);
         onChange(next.items, next.sections);
     };
-    const headings = (at: number) => <SectionHeadings key={`headings-${at}`} sections={sections} length={items.length} at={at} fixed={fixed} onChange={(next) => onChange(items, next)} />;
+    const changeSections = (next: FormSection[]) => onChange(items, next);
+    // The headings starting at one place in the list, as rows of the list itself (see SectionRow)
+    const headings = (at: number) =>
+        sections
+            .filter((section) => section.start === at)
+            .map((section) => <SectionRow key={section.key} section={section} sections={sections} length={items.length} fixed={fixed} onChange={changeSections} />);
     return (
         <div className="space-y-2">
             <ul className="space-y-3">
-                {items.map((item, i) => {
+                {items.flatMap((item, i) => {
                     const answered = answeredAfterChange?.(item) ?? 0;
                     return [
-                        headings(i),
+                        ...headings(i),
                         <li key={item.key} className="space-y-1">
                             <div className="flex items-center gap-2">
                                 <input
