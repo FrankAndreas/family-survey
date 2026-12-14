@@ -127,6 +127,9 @@ func (c *Client) transport() Transport {
 	return c.http
 }
 
+// maxAnswerBytes caps what is read of the hub's answer: a session or the people of a family are a few KB.
+const maxAnswerBytes = 1 << 20
+
 func (c *Client) http(path string, headers map[string]string) (int, []byte, error) {
 	timeout := c.Timeout
 	if timeout == 0 {
@@ -149,9 +152,13 @@ func (c *Client) http(path string, headers map[string]string) (int, []byte, erro
 		return 0, nil, fmt.Errorf("%w: no answer", ErrUnavailable)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	// One byte more than the cap tells an answer that is too big from one that just fits
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes+1))
 	if err != nil {
 		return 0, nil, fmt.Errorf("%w: no answer", ErrUnavailable)
+	}
+	if len(body) > maxAnswerBytes {
+		return 0, nil, fmt.Errorf("%w: answer too big", ErrUnavailable)
 	}
 	return resp.StatusCode, body, nil
 }
