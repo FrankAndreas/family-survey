@@ -96,6 +96,8 @@ func (f *Fetcher) run(ctx context.Context, link string) ([]byte, error) {
 		DisableCompression: true,
 		TLSClientConfig:    f.tlsConfig,
 	}
+	// Required for the 10 s deadline: Go's Transport dials on a context without the request's deadline, and this
+	// cancels the dials still pending when the fetch is over.
 	defer transport.CloseIdleConnections()
 	client := &http.Client{
 		Transport:     transport,
@@ -187,12 +189,14 @@ func parse(link string) (*url.URL, error) {
 		if !ok {
 			return nil, refuse("link_not_allowed")
 		}
+		// The port written in the link stays with the name
+		port := u.Port()
 		host = ascii
 		if strings.Contains(host, ":") {
 			host = "[" + host + "]"
 		}
 		u.Host = host
-		if port := u.Port(); port != "" {
+		if port != "" {
 			u.Host = host + ":" + port
 		}
 	}
