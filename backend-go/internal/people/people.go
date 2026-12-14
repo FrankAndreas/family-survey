@@ -101,6 +101,10 @@ func (p *People) Refresh(ctx context.Context, login hub.Login, force bool) (bool
 	if !claimed {
 		return false, nil
 	}
+	// The request that forced it may hang up meanwhile: the refresh still ends (a half-aborted one helps no one), within
+	// the hub's time
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), hub.TimeoutSeconds*time.Second)
+	defer cancel()
 	return true, p.run(ctx, login)
 }
 
