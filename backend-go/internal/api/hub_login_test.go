@@ -670,3 +670,24 @@ func TestCorsOnlyWhenConfigured(t *testing.T) {
 	r = w.Do(http.MethodOptions, "/api/me", nil, preflight.With(apitest.Headers{"Origin": "https://elsewhere.example"}))
 	wantStatus(t, r, 400)
 }
+
+// A client that hangs up while the hub is slow must not abort the forced refresh (a 500, and rows half written): it
+// runs on to its end, on a context the hangup doesn't cancel.
+func TestARefreshSurvivesTheClientHangingUp(t *testing.T) {
+	w := apitest.New(t)
+	w.Hub.Add("Lena", "CHILD")
+	ctx, hangUp := context.WithCancel(context.Background())
+	w.Client.Transport = func(path string, headers map[string]string) (int, []byte, error) {
+		if strings.HasSuffix(path, "/people") {
+			hangUp() // the client is gone while the hub is still answering
+		}
+		return w.Hub.Transport(path, headers)
+	}
+	if _, err := w.People.Refresh(ctx, hub.Login{Token: fakehub.Token(admin)}, true); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	var n int
+	if err := w.DB.QueryRow("SELECT count(*) FROM users WHERE name = 'Lena' AND is_active").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("Lena's rows: %d, %v", n, err)
+	}
+}
