@@ -212,7 +212,7 @@ func TestRefusesSchemeAndPort(t *testing.T) {
 	}
 }
 
-func TestRefusesAHostWithAnyPrivateAddress(t *testing.T) {
+func TestRefusesHostWithAnyPrivateAddress(t *testing.T) {
 	for _, addresses := range [][]string{{local, private}, {private}, {"::ffff:10.0.0.1"}, {}} {
 		r := newRig(t, map[string][]string{"example.org": addresses}, ok("x"))
 		if code := refused(t, r, "http://example.org/x.jpg"); code != "link_not_allowed" {
@@ -224,7 +224,7 @@ func TestRefusesAHostWithAnyPrivateAddress(t *testing.T) {
 	}
 }
 
-func TestRefusesAPrivateAddressLiteral(t *testing.T) {
+func TestRefusesPrivateAddressLiteral(t *testing.T) {
 	for _, link := range []string{"http://192.168.1.1/x.jpg", "http://[::1]/x.jpg", "http://127.0.0.1:80/x.jpg"} {
 		r := newRig(t, nil, ok("x"))
 		// The test fetcher allows 127.0.0.1: the real rules refuse it, as the others
@@ -249,7 +249,7 @@ func TestTheRealRulesRefuseALoopbackServer(t *testing.T) {
 	}
 }
 
-func TestAnUnknownHostIsLinkFailed(t *testing.T) {
+func TestUnknownHostIsLinkFailed(t *testing.T) {
 	r := newRig(t, nil, ok("x"))
 	if code := refused(t, r, "http://nowhere.example/x"); code != "link_failed" {
 		t.Errorf("code %s", code)
@@ -282,7 +282,7 @@ func TestConnectsToTheCheckedAddressWithHostAndSNI(t *testing.T) {
 	}
 }
 
-func TestAnIPv6AddressIsBracketed(t *testing.T) {
+func TestIPv6AddressIsBracketed(t *testing.T) {
 	l, err := net.Listen("tcp", "[::1]:0")
 	if err != nil {
 		t.Skip("no IPv6 loopback")
@@ -326,7 +326,7 @@ func redirect(status int, location string) http.HandlerFunc {
 	}
 }
 
-func TestARedirectIsFollowedAndCheckedAgain(t *testing.T) {
+func TestRedirectIsFollowedAndCheckedAgain(t *testing.T) {
 	r := newRig(t, map[string][]string{"example.org": {local}, "cdn.example.net": {local}},
 		func(w http.ResponseWriter, req *http.Request) {
 			if req.Host == "example.org" {
@@ -347,7 +347,7 @@ func TestARedirectIsFollowedAndCheckedAgain(t *testing.T) {
 	}
 }
 
-func TestARelativeRedirectKeepsTheHost(t *testing.T) {
+func TestRelativeRedirectKeepsTheHost(t *testing.T) {
 	r := newRig(t, example, func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path == "/x.jpg" {
 			redirect(301, "/y.jpg")(w, req)
@@ -378,7 +378,7 @@ func TestEveryKindOfRedirectIsFollowed(t *testing.T) {
 	}
 }
 
-func TestARedirectIntoPrivateIsRefused(t *testing.T) {
+func TestRedirectIntoPrivateIsRefused(t *testing.T) {
 	for _, location := range []string{"http://192.168.1.1/", "http://router.home/", "http://[::ffff:192.168.1.1]/", "file:///etc/passwd"} {
 		r := newRig(t, map[string][]string{"example.org": {local}, "router.home": {local, "192.168.1.1"}},
 			redirect(302, location))
@@ -423,7 +423,7 @@ func TestMoreThanThreeRedirectsFail(t *testing.T) {
 	}
 }
 
-func TestARedirectWithoutLocationIsLinkFailed(t *testing.T) {
+func TestRedirectWithoutLocationIsLinkFailed(t *testing.T) {
 	r := newRig(t, example, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(302) })
 	if code := refused(t, r, "http://example.org/x"); code != "link_failed" {
 		t.Errorf("code %s", code)
@@ -466,7 +466,7 @@ func TestStopsPastTheSizeLimit(t *testing.T) {
 	}
 }
 
-func TestABodyAtTheLimitIsFine(t *testing.T) {
+func TestBodyAtTheLimitIsFine(t *testing.T) {
 	r := newRig(t, example, ok(strings.Repeat("x", 1000)))
 	r.f.maxBytes = 1000
 	if got := fetch(t, r, "http://example.org/x"); len(got) != 1000 {
@@ -474,7 +474,7 @@ func TestABodyAtTheLimitIsFine(t *testing.T) {
 	}
 }
 
-func TestAnAnnouncedSizePastTheLimitIsRefusedBeforeReading(t *testing.T) {
+func TestAnnouncedSizePastTheLimitIsRefusedBeforeReading(t *testing.T) {
 	r := newRig(t, example, func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Length", "30000")
 		w.WriteHeader(200)
@@ -488,7 +488,7 @@ func TestAnAnnouncedSizePastTheLimitIsRefusedBeforeReading(t *testing.T) {
 	}
 }
 
-func TestATimeoutIsLinkFailed(t *testing.T) {
+func TestTimeoutIsLinkFailed(t *testing.T) {
 	r := newRig(t, example, func(w http.ResponseWriter, req *http.Request) { <-req.Context().Done() })
 	r.f.timeout = 200 * time.Millisecond
 	started := time.Now()
@@ -500,7 +500,7 @@ func TestATimeoutIsLinkFailed(t *testing.T) {
 	}
 }
 
-func TestTheOverallDeadlineStopsASlowBody(t *testing.T) {
+func TestOverallDeadlineStopsASlowBody(t *testing.T) {
 	r := newRig(t, example, func(w http.ResponseWriter, req *http.Request) {
 		for req.Context().Err() == nil {
 			_, _ = w.Write([]byte("x"))
@@ -533,7 +533,7 @@ func TestSlowRedirectsDoNotAddUpPastTheDeadline(t *testing.T) {
 	}
 }
 
-func TestASlowNameLookupIsLinkFailed(t *testing.T) {
+func TestSlowNameLookupIsLinkFailed(t *testing.T) {
 	r := newRig(t, example, ok("x"))
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
@@ -563,7 +563,7 @@ func TestAsksForTheBodyUnpacked(t *testing.T) {
 	}
 }
 
-func TestAConnectionErrorIsLinkFailed(t *testing.T) {
+func TestConnectionErrorIsLinkFailed(t *testing.T) {
 	r := newRig(t, example, ok("x"))
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -577,7 +577,7 @@ func TestAConnectionErrorIsLinkFailed(t *testing.T) {
 	}
 }
 
-func TestAnHTTPErrorIsLinkFailed(t *testing.T) {
+func TestHTTPErrorIsLinkFailed(t *testing.T) {
 	for _, status := range []int{404, 500, 204} {
 		r := newRig(t, example, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
 		if code := refused(t, r, "http://example.org/x"); code != "link_failed" {
@@ -588,7 +588,7 @@ func TestAnHTTPErrorIsLinkFailed(t *testing.T) {
 
 var badNames = []string{strings.Repeat("a", 64) + ".com", "a..b"}
 
-func TestAHostThatCannotBeANameIsNotAllowed(t *testing.T) {
+func TestHostThatCannotBeANameIsNotAllowed(t *testing.T) {
 	for _, name := range badNames {
 		// The default resolver: the name is refused before any lookup, so no network
 		f := &Fetcher{}
@@ -599,7 +599,7 @@ func TestAHostThatCannotBeANameIsNotAllowed(t *testing.T) {
 	}
 }
 
-func TestARedirectToAHostThatCannotBeANameIsNotAllowed(t *testing.T) {
+func TestRedirectToAHostThatCannotBeANameIsNotAllowed(t *testing.T) {
 	for _, name := range badNames {
 		r := newRig(t, example, redirect(302, "http://"+name+"/x"))
 		if code := refused(t, r, "http://example.org/x"); code != "link_not_allowed" {

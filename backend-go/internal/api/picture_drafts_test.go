@@ -103,7 +103,7 @@ func TestSendAPictureDraft(t *testing.T) {
 	mustStatus(t, w.Call("Lena", http.MethodGet, "/api/pictures/"+p[1], nil), 200, nil)
 }
 
-func TestSwitchKindInADraft(t *testing.T) {
+func TestSwitchKindInDraft(t *testing.T) {
 	w := apitest.NewFamily(t)
 	a := w.Picture(admin, apitest.Red)
 	sid := newDraft(t, w, map[string]any{"title": "Ferien", "items": []string{"Zoo", "Kino"}})
@@ -123,7 +123,7 @@ func TestSwitchKindInADraft(t *testing.T) {
 	}
 }
 
-func TestAPictureInADraftCountsAsUsed(t *testing.T) {
+func TestPictureInDraftCountsAsUsed(t *testing.T) {
 	w := apitest.NewFamily(t)
 	a := w.Picture(admin, apitest.Red)
 	sid := newDraft(t, w, map[string]any{"kind": "pictures", "pairs": []any{draftPair(a, nil)}})

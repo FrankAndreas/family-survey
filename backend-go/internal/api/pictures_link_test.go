@@ -18,7 +18,7 @@ import (
 
 const fromLink = "/api/pictures/from-link"
 
-func TestRouteStoresAFetchedPicture(t *testing.T) {
+func TestRouteStoresFetchedPicture(t *testing.T) {
 	w := apitest.New(t)
 	w.Serve(map[string][]byte{"https://example.org/bild.jpg": jpegOf(apitest.Red)})
 	r := w.Call(admin, http.MethodPost, fromLink, map[string]any{"url": "https://example.org/bild.jpg"})
