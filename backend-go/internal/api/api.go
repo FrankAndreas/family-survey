@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -19,12 +20,14 @@ import (
 	"github.com/frankandreas/family-survey/backend-go/internal/hub"
 )
 
-// Deps is what the handlers need; later tasks add the clock.
+// Deps is what the handlers need.
 type Deps struct {
 	DB  *sql.DB
 	Hub *hub.Client
 	// Auth resolves the logins and owns the people refresh (nil: a new one for DB and Hub).
 	Auth *auth.Auth
+	// Now is the clock of the survey rules (nil: the real one); tests fix it.
+	Now func() time.Time
 }
 
 type server struct {
@@ -98,6 +101,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	})
 	s.registerUsers()
 	s.registerSurveySchema()
+	s.registerSurveys()
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }
