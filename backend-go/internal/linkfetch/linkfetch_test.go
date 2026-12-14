@@ -622,41 +622,87 @@ func TestANonASCIIHostIsLookedUpAsPunycode(t *testing.T) {
 // Review Focus 5: the address that is checked is the one dialled.
 
 // A resolver that answers differently the second time it is asked (DNS rebinding): a public address, then a private
-// one. The fetch asks once, so the private one is never even heard of, and never connected to.
+// one. The fetch asks once, so the private answer is never heard of and never connected to.
 func TestDialsTheCheckedAddress(t *testing.T) {
-	privateServer := httptest.NewServer(ok("private"))
-	t.Cleanup(privateServer.Close)
+	l, err := net.Listen("tcp", "127.0.0.2:0")
+	if err != nil {
+		t.Skip("no 127.0.0.2")
+	}
 	var privateHits atomic.Int64
-	privateServer.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	privateServer := &httptest.Server{Listener: l, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		privateHits.Add(1)
 		_, _ = w.Write([]byte("private"))
-	})
+	})}}
+	privateServer.Start()
+	t.Cleanup(privateServer.Close)
+	privateAddr := netip.MustParseAddr("127.0.0.2")
 	r := newRig(t, nil, ok("public"))
 	var asked atomic.Int64
 	r.f.resolve = func(context.Context, string) ([]netip.Addr, error) {
 		if asked.Add(1) == 1 {
 			return []netip.Addr{netip.MustParseAddr(local)}, nil
 		}
-		return []netip.Addr{netip.MustParseAddr(private)}, nil
+		return []netip.Addr{privateAddr}, nil
 	}
-	// The private address is the one of a second server, so a connection to it would show
-	privateAddr := netip.MustParseAddr("127.0.0.2")
-	privatePort := privateServer.Listener.Addr().(*net.TCPAddr).Port
+	// The private server answers on the port the fetch dials, so a connection to it would show
+	r.f.dialPort = func(int) int { return l.Addr().(*net.TCPAddr).Port }
 	r.f.allow = func(a netip.Addr) bool { return a == netip.MustParseAddr(local) }
-	if got := fetch(t, r, "http://rebinding.example/x"); string(got) != "public" {
-		t.Errorf("body %q", got)
+	// The public answer is 127.0.0.1, on the port of the private server: nothing listens there, so it fails, but
+	// the fetch never turns to the second answer
+	if _, err := r.f.Fetch(context.Background(), "http://rebinding.example/x"); err == nil {
+		t.Error("127.0.0.1 has no server on that port")
 	}
 	if n := asked.Load(); n != 1 {
 		t.Errorf("the name was looked up %d times", n)
 	}
-	// Even if the dialler were asked for the second answer, the address check would stop it
+	if n := privateHits.Load(); n != 0 {
+		t.Errorf("the private server was connected to %d times", n)
+	}
+	// Asked for the private answer straight away, the fetch is refused without a connection
 	r.f.resolve = func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{privateAddr}, nil }
-	r.f.dialPort = func(int) int { return privatePort }
 	if code := refused(t, r, "http://rebinding.example/x"); code != "link_not_allowed" {
 		t.Errorf("code %s", code)
 	}
 	if n := privateHits.Load(); n != 0 {
 		t.Errorf("the private server was connected to %d times", n)
+	}
+}
+
+// The check at the socket stands on its own: an address that passed the dialler's check but is refused when the
+// socket connects (here: allowed once, then not) is never connected to.
+func TestTheSocketsCheckStopsAConnection(t *testing.T) {
+	r := newRig(t, example, ok("x"))
+	var calls atomic.Int64
+	r.f.allow = func(a netip.Addr) bool { return calls.Add(1) == 1 && a == netip.MustParseAddr(local) }
+	if code := refused(t, r, "http://example.org/x"); code != "link_not_allowed" {
+		t.Errorf("code %s", code)
+	}
+	if n := len(r.requests()); n != 0 {
+		t.Errorf("%d requests", n)
+	}
+	if n := calls.Load(); n != 2 {
+		t.Errorf("the address was checked %d times, want the dialler's and the socket's", n)
+	}
+}
+
+// The port written in the link is the one dialled, for a name as for an address.
+func TestTheWrittenPortIsDialled(t *testing.T) {
+	for link, want := range map[string]int{
+		"http://example.org:443/x": 443,
+		"https://example.org:80/x": 80,
+		"http://example.org/x":     80,
+		"http://127.0.0.1:443/x":   443,
+		"http://example.org:80/x":  80,
+	} {
+		r := newRig(t, example, ok("x"))
+		var ports []int
+		inner := r.f.dialPort
+		r.f.dialPort = func(p int) int { ports = append(ports, p); return inner(p) }
+		// https to the plain test server fails after the dial, which is all this looks at
+		_, _ = r.f.Fetch(context.Background(), link)
+		if len(ports) != 1 || ports[0] != want {
+			t.Errorf("%s: dialled %v, want %d", link, ports, want)
+		}
 	}
 }
 
