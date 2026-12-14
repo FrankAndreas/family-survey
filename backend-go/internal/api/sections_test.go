@@ -76,7 +76,7 @@ func TestCreateWithSectionsReturnsThem(t *testing.T) {
 	}
 }
 
-func TestNoSectionsIsAnEmptyList(t *testing.T) {
+func TestNoSectionsIsEmptyList(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := w.Create(apitest.Survey{})
 	if got, ok := viewOf(t, w, admin, sid)["round"].(map[string]any)["sections"].([]any); !ok || len(got) != 0 {
@@ -114,7 +114,7 @@ func TestSectionLimits(t *testing.T) {
 	}
 }
 
-func TestCreateRefusesAnEmptySection(t *testing.T) {
+func TestCreateRefusesEmptySection(t *testing.T) {
 	w := apitest.NewFamily(t)
 	detail := refusal(t, createWith(w, hotelItems, []sect{{"Leer", 0}, {"Voll", 0}}, "Lena"), 400, "section_empty")
 	if detail.(map[string]any)["title"] != "Leer" {
@@ -130,7 +130,7 @@ func TestCreateRefusesAnEmptySection(t *testing.T) {
 	}
 }
 
-func TestDraftKeepsAnEmptySection(t *testing.T) {
+func TestDraftKeepsEmptySection(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := newDraft(t, w, map[string]any{"title": "Ferien", "items": []string{"Hotel"}, "sections": sec(sect{"Unterkunft", 0}, sect{"Essen", 1})})
 	if got := sectionsOf(viewOf(t, w, admin, sid)); !slices.Equal(got, []sect{{"Unterkunft", 0}, {"Essen", 1}}) {
@@ -138,7 +138,7 @@ func TestDraftKeepsAnEmptySection(t *testing.T) {
 	}
 }
 
-func TestSendDraftRefusesAnEmptySection(t *testing.T) {
+func TestSendDraftRefusesEmptySection(t *testing.T) {
 	w := apitest.NewFamily(t)
 	two := sec(sect{"Unterkunft", 0}, sect{"Essen", 1})
 	sid := newDraft(t, w, map[string]any{"title": "Ferien", "items": []string{"Hotel"}, "sections": two})
@@ -243,7 +243,7 @@ func TestSendAgainWithNewSections(t *testing.T) {
 	}
 }
 
-func TestSendAgainRefusesAnEmptySection(t *testing.T) {
+func TestSendAgainRefusesEmptySection(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := createdWith(t, w, hotelItems, hotelSections)
 	closeRound(t, w, sid)
@@ -280,7 +280,7 @@ func TestOnlyTheAuthorSendsSections(t *testing.T) {
 	}
 }
 
-func TestRenameSectionOnAnOpenRoundDoesNotAskAgain(t *testing.T) {
+func TestRenameSectionOpenRoundDoesNotAskAgain(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := createdWith(t, w, hotelItems, hotelSections)
 	mustStatus(t, w.Answer("Lena", sid, "yes"), 200, nil)

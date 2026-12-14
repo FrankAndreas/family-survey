@@ -188,7 +188,7 @@ func TestDraftsNewestFirst(t *testing.T) {
 	}
 }
 
-func TestSendChecksEverythingAndKeepsTheDraft(t *testing.T) {
+func TestSendChecksEverythingAndKeepsDraft(t *testing.T) {
 	w := apitest.NewFamily(t)
 	yesNo := newDraft(t, w, map[string]any{"title": "", "items": []string{"Zoo"}})
 	before := viewOf(t, w, admin, yesNo)
@@ -240,7 +240,7 @@ func TestSendTrimsTheTextsAndRefusesUnknownPeople(t *testing.T) {
 	}
 }
 
-func TestOpenRoundActionsRefuseADraft(t *testing.T) {
+func TestOpenRoundActionsRefuseDraft(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := newDraft(t, w, map[string]any{"title": "Ausflug", "items": []string{"Zoo"}})
 	path := "/api/surveys/" + sid
@@ -254,7 +254,7 @@ func TestOpenRoundActionsRefuseADraft(t *testing.T) {
 	refusal(t, w.Call(admin, http.MethodGet, path+"/results", nil), 409, "not_sent_yet")
 }
 
-func TestDraftRoutesRefuseASentSurvey(t *testing.T) {
+func TestDraftRoutesRefuseSentSurvey(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := w.Create(apitest.Survey{})
 	refusal(t, saveDraft(w, sid, admin, map[string]any{"title": "Neu"}), 409, "already_sent")

@@ -84,7 +84,7 @@ func pairOf(i map[string]any) []any {
 
 // Creating
 
-func TestCreateAPictureSurvey(t *testing.T) {
+func TestCreatePictureSurvey(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(4)
 	r := createPictureSurvey(w, pictureBody(w, pairs([]string{p[0], p[1], " Strand ", "Berge"}, []string{p[2], p[3]}), "  Welches gefällt dir?  "))
@@ -108,7 +108,7 @@ func TestCreateAPictureSurvey(t *testing.T) {
 	}
 }
 
-func TestAYesNoSurveyHasNoPictureFields(t *testing.T) {
+func TestYesNoSurveyHasNoPictureFields(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := w.Create(apitest.Survey{})
 	view := w.View(admin, sid).JSON()
@@ -206,7 +206,7 @@ func TestPairsDuplicate(t *testing.T) {
 	}
 }
 
-func TestPairLabelTooLong(t *testing.T) {
+func TestLabelTooLong(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(2)
 	refusal(t, createPictureSurvey(w, pictureBody(w, pairs([]string{p[0], p[1], strings.Repeat("x", limits.MaxLabel+1), ""}), "Welches?")), 400, "label_too_long")
@@ -234,7 +234,7 @@ func TestUnknownPicture(t *testing.T) {
 	}
 }
 
-func TestTheSameLabelsOnDifferentPairsAreFine(t *testing.T) {
+func TestSameLabelsOnDifferentPairsAreFine(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(4)
 	r := createPictureSurvey(w, pictureBody(w, pairs([]string{p[0], p[1], "A", "B"}, []string{p[2], p[3], "A", "B"}), "Welches?"))
@@ -262,7 +262,7 @@ func TestAnswersAAndB(t *testing.T) {
 	}
 }
 
-func TestYesNoAnswersAreRefusedOnAPictureSurvey(t *testing.T) {
+func TestYesNoAnswersRefusedOnPictureSurvey(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(2)
 	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs(p)})
@@ -272,7 +272,7 @@ func TestYesNoAnswersAreRefusedOnAPictureSurvey(t *testing.T) {
 	}
 }
 
-func TestPictureAnswersAreRefusedOnAYesNoSurvey(t *testing.T) {
+func TestPictureAnswersRefusedOnYesNoSurvey(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := w.Create(apitest.Survey{})
 	for _, v := range []string{"a", "b"} {
@@ -318,7 +318,7 @@ func firstParticipant(r *apitest.Response) map[string]any {
 	return list(r.JSON()["participants"])[0]
 }
 
-func TestALabelChangeWhileOpenAsksAgain(t *testing.T) {
+func TestLabelChangeWhileOpenAsksAgain(t *testing.T) {
 	w := apitest.NewFamily(t)
 	w.SetNow(noon)
 	p := w.Pictures(4)
@@ -359,7 +359,7 @@ func TestUnchangedLabelsDoNotAskAgain(t *testing.T) {
 	}
 }
 
-func TestAQuestionChangeDoesNotAskAgain(t *testing.T) {
+func TestQuestionChangeDoesNotAskAgain(t *testing.T) {
 	w := apitest.NewFamily(t)
 	w.SetNow(noon)
 	p := w.Pictures(2)
@@ -413,7 +413,7 @@ func TestOneLabelChangesWhileOpenWithoutTheOtherPairs(t *testing.T) {
 	}
 }
 
-func TestALabelTooLongWhileOpen(t *testing.T) {
+func TestLabelTooLongWhileOpen(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(2)
 	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs(p)})
@@ -455,7 +455,7 @@ func answerValues(round map[string]any) []any {
 	return out
 }
 
-func TestSendAgainKeepsTheItemWhenThePicturesStayAndTheLabelsChange(t *testing.T) {
+func TestSendAgainKeepsItemWhenPicturesUnchangedAndLabelsChange(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(2)
 	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs([]string{p[0], p[1], "Strand", "Berge"})})
@@ -480,7 +480,7 @@ func TestSendAgainKeepsTheItemWhenThePicturesStayAndTheLabelsChange(t *testing.T
 	}
 }
 
-func TestSendAgainMakesANewItemWhenAPictureChanges(t *testing.T) {
+func TestSendAgainNewItemWhenAPictureChanges(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(3)
 	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs([]string{p[0], p[1], "Strand", "Berge"})})
@@ -581,7 +581,7 @@ func pictureIDs(t *testing.T, w *apitest.World) []string {
 	return out
 }
 
-func TestDeleteKeepsThePicturesByDefault(t *testing.T) {
+func TestDeleteKeepsPicturesByDefault(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(2)
 	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs(p)})
@@ -591,7 +591,7 @@ func TestDeleteKeepsThePicturesByDefault(t *testing.T) {
 	}
 }
 
-func TestDeleteWithPicturesRemovesOnlyTheUnshared(t *testing.T) {
+func TestDeleteWithPicturesRemovesOnlyUnshared(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(3)
 	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs([]string{p[0], p[1]}, []string{p[0], p[2]})})
@@ -622,7 +622,7 @@ func TestDeleteWithPicturesRemovesOnlyTheUnshared(t *testing.T) {
 	mustStatus(t, w.Call(admin, http.MethodGet, "/api/pictures/"+p[2], nil), 200, nil)
 }
 
-func TestDeleteWithAnotherPicturesValueIsRefused(t *testing.T) {
+func TestDeleteWithOtherPicturesValueIsRefused(t *testing.T) {
 	w := apitest.NewFamily(t)
 	p := w.Pictures(2)
 	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs(p)})
@@ -632,7 +632,7 @@ func TestDeleteWithAnotherPicturesValueIsRefused(t *testing.T) {
 	}
 }
 
-func TestDeleteAYesNoSurveyWithThePicturesFlag(t *testing.T) {
+func TestDeleteYesNoSurveyWithPicturesFlag(t *testing.T) {
 	w := apitest.NewFamily(t)
 	sid := w.Create(apitest.Survey{})
 	mustStatus(t, deleteSurvey(w, sid, "?pictures=delete"), 204, nil)
@@ -715,7 +715,7 @@ func TestEditingAYesNoRoundRefusesPictureFields(t *testing.T) {
 	refusal(t, editRound(w, sid, map[string]any{"labels": []any{map[string]any{"item_id": first, "label_a": "a", "label_b": "b"}}}), 400, "fields_wrong_kind")
 }
 
-func TestALabelChangeWithTheSameSummaryStillAsksAgain(t *testing.T) {
+func TestLabelChangeWithTheSameSummaryStillAsksAgain(t *testing.T) {
 	// ("a / b", "c") and ("a", "b / c") read the same as one line: the labels changed all the same
 	w := apitest.NewFamily(t)
 	w.SetNow(noon)

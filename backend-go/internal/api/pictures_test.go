@@ -174,7 +174,7 @@ func TestHeicIsAccepted(t *testing.T) {
 	}
 }
 
-func TestGifKeepsItsFirstFrame(t *testing.T) {
+func TestGifKeepsFirstFrame(t *testing.T) {
 	w := apitest.NewFamily(t)
 	out := added(t, w, admin, "anim.gif", sample(t, "gif_two_frames.gif"), nil)
 	p, _ := stored(t, w, out["id"].(string))
@@ -306,7 +306,7 @@ func TestAnUploadWithoutAFileIs422(t *testing.T) {
 
 // Categories and labels
 
-func TestCategoryJoinsTheExistingSpelling(t *testing.T) {
+func TestCategoryJoinsExistingSpelling(t *testing.T) {
 	w := apitest.NewFamily(t)
 	a := added(t, w, admin, "bild.jpg", jpegOf(rgb(1, 2, 3)), nil)["id"].(string)
 	b := added(t, w, admin, "bild.jpg", jpegOf(rgb(200, 200, 3)), nil)["id"].(string)
@@ -571,7 +571,7 @@ func TestParticipantOfAClosedRoundDoesNotSeeIt(t *testing.T) {
 	mustStatus(t, w.Call("Lena", http.MethodGet, "/api/pictures/"+pid, nil), 404, "not_found")
 }
 
-func TestDeleteAnUnusedPicture(t *testing.T) {
+func TestDeleteUnusedPicture(t *testing.T) {
 	w := apitest.NewFamily(t)
 	pid := added(t, w, admin, "bild.jpg", nil, nil)["id"].(string)
 	r := w.Call(admin, http.MethodDelete, "/api/pictures/"+pid, nil)
@@ -584,7 +584,7 @@ func TestDeleteAnUnusedPicture(t *testing.T) {
 	mustStatus(t, w.Call(admin, http.MethodGet, "/api/pictures/"+pid, nil), 404, "not_found")
 }
 
-func TestAUsedPictureCountsItsSurveysAndCannotBeDeleted(t *testing.T) {
+func TestUsedPictureCountsItsSurveysAndCannotBeDeleted(t *testing.T) {
 	w := apitest.NewFamily(t)
 	pid := added(t, w, admin, "bild.jpg", nil, nil)["id"].(string)
 	inSurvey(t, w, pid, false)
@@ -598,7 +598,7 @@ func TestAUsedPictureCountsItsSurveysAndCannotBeDeleted(t *testing.T) {
 	}
 }
 
-func TestThePictureBytesForTheOwnerWithHeaders(t *testing.T) {
+func TestPictureBytesOwnerGetsThemWithHeaders(t *testing.T) {
 	w := apitest.NewFamily(t)
 	pid := added(t, w, admin, "bild.jpg", nil, nil)["id"].(string)
 	r := w.Call(admin, http.MethodGet, "/api/pictures/"+pid, nil)
@@ -637,7 +637,7 @@ func TestThumbSize(t *testing.T) {
 
 func near(a, b int) bool { return a-b <= 1 && b-a <= 1 }
 
-func TestConfigHasThePictureLimits(t *testing.T) {
+func TestConfigHasPictureLimitsFromLimitsPy(t *testing.T) {
 	w := apitest.New(t)
 	want := map[string]any{
 		"max_question": float64(limits.MaxQuestion), "max_label": float64(limits.MaxLabel),
@@ -651,7 +651,7 @@ func TestConfigHasThePictureLimits(t *testing.T) {
 
 // Two uploads of the same picture at once give one record, and both answer it (review focus 2; the insert itself is
 // tested in package pictures).
-func TestTheSamePictureUploadedAtOnceIsStoredOnce(t *testing.T) {
+func TestSamePictureAddedAtTheSameTimeReturnsTheOneStoredFirst(t *testing.T) {
 	w := apitest.NewFamily(t)
 	data := jpegOf(apitest.Red)
 	var wg sync.WaitGroup
