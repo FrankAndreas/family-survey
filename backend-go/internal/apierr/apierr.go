@@ -3,6 +3,7 @@
 package apierr
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -102,12 +103,19 @@ func newError(status int, msg string, errs ...error) huma.StatusError {
 		// What a handler returned that isn't an answer of its own (uvicorn logs a traceback for these): the text of
 		// the errors only, never the request
 		attrs := []any{"status", status}
+		hungUp := false
 		for _, err := range errs {
 			if err != nil {
 				attrs = append(attrs, "error", err.Error())
+				hungUp = hungUp || errors.Is(err, context.Canceled)
 			}
 		}
-		slog.Error(msg, attrs...)
+		// A client that went away mid-request (a page left while loading) is no fault of the app; nobody reads the 500
+		if hungUp {
+			slog.Debug(msg, attrs...)
+		} else {
+			slog.Error(msg, attrs...)
+		}
 	}
 	// Huma answers a body that isn't JSON, or is missing, with 400; FastAPI with a 422 (and never with what was sent)
 	switch {
