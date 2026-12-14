@@ -7,6 +7,9 @@ MAX_TITLE = 120
 MAX_ITEM = 200
 MAX_ITEMS = 30
 MIN_ITEMS = 1
+# Headings between the entries (or pairs) of a round
+MAX_SECTIONS = 10
+MAX_SECTION_TITLE = 60
 
 # Picture surveys
 MAX_QUESTION = 120

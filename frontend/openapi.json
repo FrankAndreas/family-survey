@@ -1023,6 +1023,14 @@
             "title": "Pairs",
             "default": []
           },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionIn"
+            },
+            "type": "array",
+            "title": "Sections",
+            "default": []
+          },
           "participants": {
             "items": {
               "type": "integer"
@@ -1311,6 +1319,14 @@
             },
             "type": "array",
             "title": "Pairs",
+            "default": []
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionIn"
+            },
+            "type": "array",
+            "title": "Sections",
             "default": []
           }
         },
@@ -1938,6 +1954,20 @@
             ],
             "title": "Labels"
           },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SectionTitleIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          },
           "add": {
             "items": {
               "type": "integer"
@@ -2092,6 +2122,13 @@
             "type": "array",
             "title": "Items"
           },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
           "answers": {
             "items": {
               "$ref": "#/components/schemas/ResultAnswer"
@@ -2108,6 +2145,7 @@
           "submitted",
           "total",
           "items",
+          "sections",
           "answers"
         ],
         "title": "RoundResult"
@@ -2148,6 +2186,13 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
           }
         },
         "type": "object",
@@ -2155,9 +2200,69 @@
           "number",
           "opened_at",
           "closed_at",
-          "items"
+          "items",
+          "sections"
         ],
         "title": "RoundView"
+      },
+      "SectionIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "start"
+        ],
+        "title": "SectionIn"
+      },
+      "SectionOut": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "title",
+          "start"
+        ],
+        "title": "SectionOut"
+      },
+      "SectionTitleIn": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "title"
+        ],
+        "title": "SectionTitleIn"
       },
       "SendIn": {
         "properties": {
@@ -2210,6 +2315,14 @@
             },
             "type": "array",
             "title": "Pairs",
+            "default": []
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionIn"
+            },
+            "type": "array",
+            "title": "Sections",
             "default": []
           },
           "participants": {

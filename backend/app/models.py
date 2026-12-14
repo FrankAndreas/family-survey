@@ -17,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from .database import Base
-from .limits import MAX_CATEGORY, MAX_ITEM, MAX_LABEL, MAX_QUESTION, MAX_TITLE
+from .limits import MAX_CATEGORY, MAX_ITEM, MAX_LABEL, MAX_QUESTION, MAX_SECTION_TITLE, MAX_TITLE
 from .timeutil import utcnow
 
 
@@ -121,6 +121,22 @@ class Round(Base):
     participants = relationship("RoundParticipant", cascade="all, delete-orphan", passive_deletes=True)
     submissions = relationship("Submission", cascade="all, delete-orphan", passive_deletes=True)
     answers = relationship("Answer", cascade="all, delete-orphan", passive_deletes=True)
+    sections = relationship(
+        "RoundSection", order_by="RoundSection.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class RoundSection(Base):
+    """A heading between a round's entries: it covers the entries from position `start` up to the next section's
+    start (two sections with the same start: the first is empty, which only a draft may have). Each round keeps the
+    headings it was shown with."""
+
+    __tablename__ = "round_sections"
+
+    round_id = Column(Integer, ForeignKey("rounds.id", ondelete="CASCADE"), primary_key=True)
+    position = Column(Integer, primary_key=True)
+    title = Column(String(MAX_SECTION_TITLE), nullable=False)
+    start = Column(Integer, nullable=False)
 
 
 class RoundItem(Base):

@@ -26,11 +26,20 @@ def test_schema_has_id_and_limits(client):
     assert props["title"]["maxLength"] == limits.MAX_TITLE
     assert props["title"]["minLength"] == 1
     assert props["items"]["maxItems"] == limits.MAX_ITEMS
-    assert props["items"]["minItems"] == limits.MIN_ITEMS
+    # Entries may all sit in sections, so plain items may be empty; one entry in all is checked on import
+    assert props["items"].get("minItems", 0) == 0
     assert props["items"]["items"]["maxLength"] == limits.MAX_ITEM
     assert props["items"]["items"]["minLength"] == 1
     assert props["participants"]["items"]["type"] == "string"
-    assert set(schema["required"]) == {"title", "items"}
+    assert schema["x-min-entries"] == limits.MIN_ITEMS
+    assert set(schema["required"]) == {"title"}
+    section = schema["$defs"][props["sections"]["items"]["$ref"].split("/")[-1]]
+    assert props["sections"]["maxItems"] == limits.MAX_SECTIONS
+    assert section["properties"]["title"]["maxLength"] == limits.MAX_SECTION_TITLE
+    assert section["properties"]["title"]["minLength"] == 1
+    assert section["properties"]["items"]["items"]["maxLength"] == limits.MAX_ITEM
+    assert section["properties"]["items"]["minItems"] == 1
+    assert section["additionalProperties"] is False
     assert schema["additionalProperties"] is False
 
 
@@ -72,12 +81,12 @@ def test_rules_accept_each_limit():
 # Where a limit would be copied: a column length, a pydantic length, a comparison. Not any 200 or 30 (a status code, a
 # number of days). Migrations are history and keep the numbers they were written with. MAX_PAIRS (20) only in a
 # pydantic length or a comparison: String(20) is the theme column, not a copy
-LIMIT_COPY = re.compile(r"(String\(|_length\s*=\s*|[<>]=?\s*)(120|200|30|40|1600|400)\b|(_length\s*=\s*|[<>]=?\s*)20\b")
+LIMIT_COPY = re.compile(r"(String\(|_length\s*=\s*|[<>]=?\s*)(120|200|30|40|60|1600|400)\b|(_length\s*=\s*|[<>]=?\s*)20\b")
 
 
 def test_the_limit_scan_finds_copies_and_nothing_else():
     copies = ['String(120)', 'max_length=200', 'if len(items) > 30:', 'n >= 30', 'String(40)', 'edge > 1600']
-    copies += ['w <= 400', 'if len(pairs) > 20:', 'max_length=20']
+    copies += ['String(60)', 'w <= 400', 'if len(pairs) > 20:', 'max_length=20']
     for copy in copies:
         assert LIMIT_COPY.search(copy), copy
     for other in ['status_code=200', 'timedelta(days=30)', 'return 120', 'String(1200)', 'status = 400', 'String(20)',
