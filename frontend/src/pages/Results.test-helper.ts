@@ -28,6 +28,7 @@ export const results: ResultsOut = {
                 { item_id: 11, text: 'Strand', picture_a: null, picture_b: null, label_a: null, label_b: null },
                 { item_id: 12, text: 'Zoo', picture_a: null, picture_b: null, label_a: null, label_b: null },
             ],
+            sections: [],
             answers: [
                 answer(lena, 10, 'yes'),
                 answer(tim, 10, 'yes'),
@@ -51,6 +52,7 @@ export const results: ResultsOut = {
                 { item_id: 11, text: 'See', picture_a: null, picture_b: null, label_a: null, label_b: null },
                 { item_id: 13, text: 'Kino', picture_a: null, picture_b: null, label_a: null, label_b: null },
             ],
+            sections: [],
             answers: [
                 answer(lena, 10, 'yes'),
                 answer(lena, 11, 'no', true),
@@ -95,6 +97,7 @@ export const threeRounds: ResultsOut = {
                 { item_id: 14, text: 'Pizza', picture_a: null, picture_b: null, label_a: null, label_b: null },
                 { item_id: 10, text: 'Wandern', picture_a: null, picture_b: null, label_a: null, label_b: null },
             ],
+            sections: [],
             answers: [],
         },
     ],

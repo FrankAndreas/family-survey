@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import * as pictures from '../pictures';
 import { berge, PICTURE_LIMITS, strand } from '../pictures.test-helper';
+import type { FormSection } from '../sections';
+import { heading } from '../sections.test-helper';
 import type { FormPair } from '../surveyForm';
 import PairListEditor from './PairListEditor';
 
@@ -13,10 +15,23 @@ vi.mock('../pictures', async (original) => ({ ...(await original<typeof import('
 beforeAll(() => i18n.changeLanguage('de'));
 
 const filled = (key: string, id: string) => ({ key, itemId: null, a: { pictureId: id, label: id, category: '' }, b: null });
-function Harness({ start, max = PICTURE_LIMITS.max_pairs, locked = false }: { start: FormPair[]; max?: number; locked?: boolean }) {
-    const [pairs, setPairs] = useState(start);
-    return <PairListEditor pairs={pairs} onChange={setPairs} limits={{ ...PICTURE_LIMITS, max_pairs: max }} locked={locked} />;
+function Harness({ start, max = PICTURE_LIMITS.max_pairs, locked = false, headings = [] }: { start: FormPair[]; max?: number; locked?: boolean; headings?: FormSection[] }) {
+    const [state, setState] = useState({ pairs: start, sections: headings });
+    return (
+        <PairListEditor
+            pairs={state.pairs}
+            sections={state.sections}
+            maxSections={10}
+            onChange={(pairs, sections) => setState({ pairs, sections })}
+            limits={{ ...PICTURE_LIMITS, max_pairs: max }}
+            locked={locked}
+        />
+    );
 }
+const carried = (key: string, itemId: number): FormPair => ({ ...filled(key, 'x'), itemId, b: { pictureId: 'y', label: 'y', category: '' } });
+// The list's rows in order: a pair by its heading ("Paar 1"), a section by its title field's name
+const rows = () =>
+    screen.getAllByRole('listitem').map((li) => li.querySelector('h3')?.textContent ?? li.querySelector('input')?.getAttribute('aria-label'));
 const first = (): FormPair[] => [filled('k1', 'eins'), filled('k2', 'zwei')];
 
 describe('PairListEditor', () => {
@@ -56,7 +71,6 @@ describe('PairListEditor', () => {
     });
 
     it('locked (open round): no adding, removing or moving, no swapping a picture, and the hint says why', () => {
-        const carried = (key: string, itemId: number): FormPair => ({ ...filled(key, 'x'), itemId, b: { pictureId: 'y', label: 'y', category: '' } });
         render(<Harness start={[carried('k1', 1), carried('k2', 2)]} locked />);
         expect(screen.queryByRole('button', { name: /Paar hinzufügen/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /entfernen|nach oben|nach unten/ })).not.toBeInTheDocument();
@@ -66,7 +80,19 @@ describe('PairListEditor', () => {
     });
 
     it('an answered pair whose labels changed says how many will be asked again', () => {
-        render(<PairListEditor pairs={first()} onChange={() => {}} limits={PICTURE_LIMITS} answeredAfterChange={(p) => (p.key === 'k1' ? 2 : 0)} />);
+        render(<PairListEditor pairs={first()} sections={[]} maxSections={10} onChange={() => {}} limits={PICTURE_LIMITS} answeredAfterChange={(p) => (p.key === 'k1' ? 2 : 0)} />);
         expect(screen.getAllByText(/2 haben schon geantwortet/)).toHaveLength(1);
+    });
+
+    it('a pair moved up across a heading joins the section above; a locked round can only rename headings', async () => {
+        const user = userEvent.setup();
+        const { unmount } = render(<Harness start={first()} headings={[heading(1)]} />);
+        expect(rows()).toEqual(['Paar 1', 'Abschnitt 1', 'Paar 2']);
+        await user.click(screen.getByRole('button', { name: 'Paar 2 nach oben' }));
+        expect(rows()).toEqual(['Paar 1', 'Paar 2', 'Abschnitt 1']);
+        unmount();
+        render(<Harness start={[carried('k1', 1)]} locked headings={[heading(0, 0)]} />);
+        expect(screen.getByRole('textbox', { name: 'Abschnitt 1' })).toBeEnabled();
+        expect(screen.queryByRole('button', { name: /Abschnitt$/ })).not.toBeInTheDocument();
     });
 });

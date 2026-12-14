@@ -1,3 +1,4 @@
+import { addSection } from './sections';
 import { newKey, validate, type FormError, type FormState } from './surveyForm';
 import type { Limits } from './surveySchema';
 import type { PersonOut } from './surveys';
@@ -21,7 +22,7 @@ function closingBrace(text: string, start: number): number {
     return -1;
 }
 
-const looksLikeSurvey = (value: unknown) => typeof value === 'object' && value !== null && ('title' in value || 'items' in value);
+const looksLikeSurvey = (value: unknown) => typeof value === 'object' && value !== null && ('title' in value || 'items' in value || 'sections' in value);
 
 // Chats wrap JSON in prose and ``` fences: the answer is the first balanced {…} that parses and has a title or items;
 // a stray "{" in the prose doesn't parse, and an echoed example ({} or {"example": …}) is passed over. Without any
@@ -52,7 +53,11 @@ export function toFormState(text: string, people: PersonOut[], limits: Limits): 
     const data = extractJson(text) as Record<string, unknown> | undefined;
     if (data === undefined) return { state: null, unknownNames: [], errors: ['import_not_json'] };
     const names = data.participants ?? [];
-    if (typeof data.title !== 'string' || !strings(data.items) || !strings(names)) {
+    const plain = data.items ?? [];
+    const groups = data.sections ?? [];
+    const isSection = (value: unknown): value is { title: string; items: string[] } =>
+        typeof value === 'object' && value !== null && typeof (value as { title?: unknown }).title === 'string' && strings((value as { items?: unknown }).items);
+    if (typeof data.title !== 'string' || !strings(plain) || !strings(names) || !Array.isArray(groups) || !groups.every(isSection)) {
         return { state: null, unknownNames: [], errors: ['import_bad_shape'] };
     }
     const participants: number[] = [];
@@ -63,13 +68,21 @@ export function toFormState(text: string, people: PersonOut[], limits: Limits): 
         if (!person) unknownNames.push(name.trim());
         else if (!participants.includes(person.id)) participants.push(person.id);
     }
+    // The plain items first, then each section's: a heading starts where its items do
+    const texts = [...plain];
+    let sections: FormState['sections'] = [];
+    for (const group of groups) {
+        sections = addSection(sections, texts.length).map((s, i, all) => (i === all.length - 1 ? { ...s, title: group.title } : s));
+        texts.push(...group.items);
+    }
     const state: FormState = {
         title: data.title,
-        items: data.items.map((itemText) => ({ key: newKey(), itemId: null, text: itemText })),
+        items: texts.map((itemText) => ({ key: newKey(), itemId: null, text: itemText })),
         participants,
         kind: 'yes_no',
         question: '',
         pairs: [],
+        sections,
     };
     // Who takes part is checked on Save, as for a typed form: an import without names is fine
     const errors = validate(state, limits).filter((code) => code !== 'participants_missing');
