@@ -73,3 +73,18 @@ export const closedForAuthor: SurveyView = {
     ...authorAndParticipant,
     round: { ...survey.round, closed_at: '2026-12-05T10:00:00Z' },
 };
+
+// Wandern before any heading, See under "Draussen", Kino under "Drinnen"
+export const OUTSIDE = 'Draussen';
+export const INSIDE = 'Drinnen';
+export const sectioned: SurveyView = {
+    ...survey,
+    round: {
+        ...survey.round,
+        items: [...survey.round.items, { ...survey.round.items[1], item_id: 12, text: 'Kino' }],
+        sections: [
+            { position: 0, title: OUTSIDE, start: 1 },
+            { position: 1, title: INSIDE, start: 2 },
+        ],
+    },
+};

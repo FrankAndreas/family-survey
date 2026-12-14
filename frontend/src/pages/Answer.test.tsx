@@ -7,7 +7,7 @@ import i18n from '../i18n';
 import * as surveys from '../surveys';
 import Answer from './Answer';
 import { pictureAsParticipant, pictureChanged, QUESTION } from './Pictures.test-helper';
-import { asAuthor, authorAndParticipant, closedForAuthor, failure, reworded, rewordedLater, submitted, survey } from './Answer.test-helper';
+import { asAuthor, authorAndParticipant, closedForAuthor, failure, INSIDE, OUTSIDE, reworded, rewordedLater, sectioned, submitted, survey } from './Answer.test-helper';
 
 // Only the two calls the page makes are replaced: errorCode stays real
 vi.mock('../surveys', async (original) => ({
@@ -266,5 +266,56 @@ describe('answer page', () => {
             expect(screen.getByRole('radio', { name: 'Meer' })).toHaveAttribute('aria-checked', 'true');
             expect(screen.getAllByRole('radio', { name: 'Bild B' })[0]).toHaveAttribute('aria-checked', 'true');
         });
+    });
+});
+
+describe('sections', () => {
+    const pressed = (item: string) => Array.from(screen.getByRole('group', { name: item }).querySelectorAll('button')).find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent;
+    it('shows the headings between the entries', async () => {
+        getSurvey.mockResolvedValue(sectioned);
+        show();
+        expect(await screen.findByRole('heading', { name: OUTSIDE })).toBeInTheDocument();
+        expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([OUTSIDE, INSIDE]);
+    });
+    it('the shortcut sets every entry of its section, and only those; nothing is sent', async () => {
+        getSurvey.mockResolvedValue(sectioned);
+        const user = userEvent.setup();
+        show();
+        await screen.findByRole('heading', { name: OUTSIDE });
+        await user.click(choice('Wandern', 'Ja'));
+        await user.click(choice('See', 'Ja'));
+        await user.click(screen.getByRole('button', { name: `Alle in «${INSIDE}»: Nein` }));
+        await user.click(screen.getByRole('button', { name: `Alle in «${OUTSIDE}»: Nein` }));
+        expect(pressed('Wandern')).toContain('Ja');
+        expect(pressed('See')).toContain('Nein');
+        expect(pressed('Kino')).toContain('Nein');
+        expect(submitAnswers).not.toHaveBeenCalled();
+        // Each entry can still change afterwards
+        await user.click(choice('See', 'Vielleicht'));
+        expect(pressed('See')).toContain('Vielleicht');
+        expect(submit()).toBeEnabled();
+    });
+    it('the shortcut counts as an unsent change', async () => {
+        getSurvey.mockResolvedValue({ ...sectioned, my_answers: { '10': 'yes', '11': 'yes', '12': 'yes' }, my_submitted_at: '2026-12-02T10:00:00Z' });
+        const user = userEvent.setup();
+        show();
+        // Sent and unchanged: the page says so; a shortcut that changes an answer makes it unsent
+        expect(await screen.findByRole('status')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: `Alle in «${INSIDE}»: Ja` }));
+        expect(screen.getByRole('status')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: `Alle in «${INSIDE}»: Nein` }));
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+    it('no shortcut before the first heading', async () => {
+        getSurvey.mockResolvedValue(sectioned);
+        show();
+        await screen.findByRole('heading', { name: OUTSIDE });
+        expect(screen.getAllByRole('button', { name: /^Alle in/ })).toHaveLength(6);
+    });
+    it('a picture survey shows headings without a shortcut', async () => {
+        getSurvey.mockResolvedValue({ ...pictureAsParticipant, round: { ...pictureAsParticipant.round, sections: [{ position: 0, title: OUTSIDE, start: 0 }] } });
+        show();
+        expect(await screen.findByRole('heading', { name: OUTSIDE })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Alle in/ })).not.toBeInTheDocument();
     });
 });
