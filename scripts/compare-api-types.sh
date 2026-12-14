@@ -21,6 +21,9 @@ case "${1:-}" in
     *) echo "usage: $0 [--full]" >&2; exit 2 ;;
 esac
 
+# A stale frontend/openapi.json (or apiSchema.ts) would make the comparison meaningless
+(cd frontend && npm run --silent check-types)
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 

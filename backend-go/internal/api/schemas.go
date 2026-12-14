@@ -11,8 +11,8 @@ package api
 //   - `x: X = default`:          optional, with the default in the document: `json:"x,omitempty" default:"…"`, or for
 //     an empty string (a tag can't say it) through withDefaults
 //
-// Response fields are never omitempty: what Python always sends (even null) Go always sends. A list the Python
-// answers as [] must be a non-nil slice in Go, or it is sent as null.
+// Response fields are never omitempty: what Python always sends (even null) Go always sends. A nil list is sent as [] unless
+// its field is `nullable:"true"` (emptyLists in api.go), so a route needn't remember it.
 
 import (
 	"encoding/json"

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -81,10 +82,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
 	}
 	mux := http.NewServeMux()
-	cfg := huma.DefaultConfig("Family Survey API", "0.1.0")
-	// No "$schema" property in response bodies: the Python API answers the plain JSON
-	cfg.CreateHooks = nil
-	s := &server{Deps: deps, api: humago.New(mux, cfg)}
+	s := &server{Deps: deps, api: humago.New(mux, newConfig())}
 	registerSchemas(s.api.OpenAPI().Components.Schemas)
 	s.api.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
 		r, _ := humago.Unwrap(ctx)
@@ -111,6 +109,73 @@ func allowUnknownProperties(r huma.Registry) {
 	for _, schema := range r.Map() {
 		if allowed, ok := schema.AdditionalProperties.(bool); ok && !allowed {
 			schema.AdditionalProperties = nil
+		}
+	}
+}
+
+func newConfig() huma.Config {
+	cfg := huma.DefaultConfig("Family Survey API", "0.1.0")
+	// No "$schema" property in response bodies: the Python API answers the plain JSON
+	cfg.CreateHooks = nil
+	cfg.Transformers = append(cfg.Transformers, emptyLists)
+	return cfg
+}
+
+// emptyLists is applied to every response body: a nil slice is sent as [], not null, as Pydantic sends a list that
+// has nothing in it, so no route has to remember it. A field tagged nullable stays null when nil (Python's
+// `list | None`). The value is copied, never changed in place.
+func emptyLists(_ huma.Context, _ string, v any) (any, error) {
+	if v == nil {
+		return v, nil
+	}
+	copied := reflect.New(reflect.TypeOf(v)).Elem()
+	copied.Set(reflect.ValueOf(v))
+	fillLists(copied, false)
+	return copied.Interface(), nil
+}
+
+// fillLists walks v (settable) through structs, pointers, slices and maps. nullable: v is a field that may be null.
+func fillLists(v reflect.Value, nullable bool) {
+	switch v.Kind() {
+	case reflect.Slice:
+		if v.IsNil() {
+			if !nullable && v.Type().Elem().Kind() != reflect.Uint8 {
+				v.Set(reflect.MakeSlice(v.Type(), 0, 0))
+			}
+			return
+		}
+		// Elements are shared with the caller's slice: copy before changing them
+		copied := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		reflect.Copy(copied, v)
+		for i := range copied.Len() {
+			fillLists(copied.Index(i), false)
+		}
+		v.Set(copied)
+	case reflect.Pointer:
+		if !v.IsNil() {
+			copied := reflect.New(v.Type().Elem())
+			copied.Elem().Set(v.Elem())
+			fillLists(copied.Elem(), false)
+			v.Set(copied)
+		}
+	case reflect.Map:
+		if v.IsNil() {
+			return
+		}
+		copied := reflect.MakeMapWithSize(v.Type(), v.Len())
+		for _, key := range v.MapKeys() {
+			elem := reflect.New(v.Type().Elem()).Elem()
+			elem.Set(v.MapIndex(key))
+			fillLists(elem, false)
+			copied.SetMapIndex(key, elem)
+		}
+		v.Set(copied)
+	case reflect.Struct:
+		for i := range v.NumField() {
+			field := v.Type().Field(i)
+			if field.IsExported() {
+				fillLists(v.Field(i), field.Tag.Get("nullable") == "true")
+			}
 		}
 	}
 }
