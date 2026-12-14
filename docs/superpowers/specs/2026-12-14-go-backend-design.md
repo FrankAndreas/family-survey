@@ -63,7 +63,7 @@ it holds up — **replaces** it (Andreas chose "A. Go replaces it"). The result 
   (frontend `api.ts` parses that). Validation messages never echo the sent values. *My call:* only the status
   code and those `Value error, <code>` messages must match; Pydantic's generic entries (missing field, too long,
   wrong type) may look like Huma's own, and the contract check compares 422 answers by status and code only.
-  Inputs Pydantic coerces that the frontend sends (numbers as numbers, `pictures=keep|delete`) must be accepted the
+  Inputs Pydantic coerces that the frontend sends (numbers as numbers, `pictures=delete`, the only value; absent means keep) must be accepted the
   same; exotic coercions (`"5"` for an int) needn't.
 - **Headers:** `X-Hub-Renew`, `WWW-Authenticate: Bearer` on 401, picture caching headers, CORS when `CORS_ORIGINS`
   is set (exposing `X-Hub-Renew`).

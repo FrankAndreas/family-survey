@@ -27,31 +27,36 @@ func CleanLabel(raw string) (string, error) {
 	return label, nil
 }
 
+// Meta is a picture as the rules see it: everything but its two WebP blobs, which a request that doesn't serve them
+// must not hold in memory.
+type Meta = q.PictureByIDRow
+
 // Store puts the processed picture into the owner's collection with its label (already cleaned); the same picture
 // added again is the one already there, with its label and category (add).
-func Store(ctx context.Context, qs *q.Queries, owner q.User, p Processed, label string, now db.Time) (q.Picture, error) {
+func Store(ctx context.Context, qs *q.Queries, owner q.User, p Processed, label string, now db.Time) (Meta, error) {
 	existing, err := qs.PictureByOwnerHash(ctx, q.PictureByOwnerHashParams{OwnerID: owner.ID, Sha256: p.SHA256})
 	if err == nil || !errors.Is(err, sql.ErrNoRows) {
-		return existing, err
+		return Meta(existing), err
 	}
 	return insertOrStored(ctx, qs, owner, p, label, now)
 }
 
 // insertOrStored inserts the picture; when the same picture was stored by another request since Store looked (two
 // uploads at once), the unique key keeps that one and it is the answer.
-func insertOrStored(ctx context.Context, qs *q.Queries, owner q.User, p Processed, label string, now db.Time) (q.Picture, error) {
-	picture := q.Picture{
-		ID: ids.New(), OwnerID: owner.ID, Label: label, CreatedAt: now, Sha256: p.SHA256, Content: p.Content,
-		Thumb: p.Thumb, Width: int64(p.Width), Height: int64(p.Height),
+func insertOrStored(ctx context.Context, qs *q.Queries, owner q.User, p Processed, label string, now db.Time) (Meta, error) {
+	picture := Meta{
+		ID: ids.New(), OwnerID: owner.ID, Label: label, CreatedAt: now, Sha256: p.SHA256,
+		Width: int64(p.Width), Height: int64(p.Height),
 	}
 	inserted, err := qs.InsertPicture(ctx, q.InsertPictureParams{
 		ID: picture.ID, OwnerID: picture.OwnerID, Label: picture.Label, CreatedAt: picture.CreatedAt,
-		Sha256: picture.Sha256, Content: picture.Content, Thumb: picture.Thumb, Width: picture.Width, Height: picture.Height,
+		Sha256: picture.Sha256, Content: p.Content, Thumb: p.Thumb, Width: picture.Width, Height: picture.Height,
 	})
 	if err != nil || inserted == 1 {
 		return picture, err
 	}
-	return qs.PictureByOwnerHash(ctx, q.PictureByOwnerHashParams{OwnerID: owner.ID, Sha256: p.SHA256})
+	stored, err := qs.PictureByOwnerHash(ctx, q.PictureByOwnerHashParams{OwnerID: owner.ID, Sha256: p.SHA256})
+	return Meta(stored), err
 }
 
 // NormaliseCategory is the category trimmed; one of the owner's existing categories when it matches regardless of
@@ -122,14 +127,14 @@ func List(ctx context.Context, qs *q.Queries, ownerID int64, category *string, q
 }
 
 // Own is one of the owner's pictures; anyone else's does not exist (404).
-func Own(ctx context.Context, qs *q.Queries, pictureID string, owner q.User) (q.Picture, error) {
+func Own(ctx context.Context, qs *q.Queries, pictureID string, owner q.User) (Meta, error) {
 	id, err := ids.Parse(pictureID)
 	if err != nil {
-		return q.Picture{}, err
+		return Meta{}, err
 	}
 	picture, err := qs.PictureByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && picture.OwnerID != owner.ID {
-		return q.Picture{}, apierr.New(http.StatusNotFound, "not_found", nil)
+		return Meta{}, apierr.New(http.StatusNotFound, "not_found", nil)
 	}
 	return picture, err
 }

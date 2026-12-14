@@ -4,11 +4,11 @@
 package apitest
 
 import (
-	"errors"
 	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"

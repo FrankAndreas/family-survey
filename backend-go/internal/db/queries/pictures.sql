@@ -1,7 +1,8 @@
 -- The picture collection (backend/app/pictures.py, pictures_api.py).
 
+-- Without the bytes, like PictureByID.
 -- name: PictureByOwnerHash :one
-SELECT * FROM pictures WHERE owner_id = ? AND sha256 = ? LIMIT 1;
+SELECT id, owner_id, label, category, created_at, sha256, width, height FROM pictures WHERE owner_id = ? AND sha256 = ? LIMIT 1;
 
 -- The same picture stored by another request since this one looked: the unique key keeps the first, nothing is
 -- inserted (0 rows).
