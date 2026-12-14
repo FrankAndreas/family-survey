@@ -128,7 +128,7 @@ func (c *Client) transport() Transport {
 }
 
 // maxAnswerBytes caps what is read of the hub's answer: a session or the people of a family are a few KB.
-const maxAnswerBytes = 1 << 20
+const maxAnswerBytes = 1024 * 1024
 
 func (c *Client) http(path string, headers map[string]string) (int, []byte, error) {
 	timeout := c.Timeout
