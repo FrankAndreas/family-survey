@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from sqlalchemy import or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from . import ids, pictures, timeutil
 from .errors import Conflict, NotFound, Refused, Unprocessable
-from .limits import MAX_ITEM, MAX_ITEMS, MAX_PAIRS, MAX_QUESTION, MAX_TITLE
+from .limits import MAX_ITEM, MAX_ITEMS, MAX_PAIRS, MAX_QUESTION, MAX_SECTION_TITLE, MAX_SECTIONS, MAX_TITLE
 from .models import (
     Answer,
     AnswerValue,
@@ -16,6 +16,7 @@ from .models import (
     Round,
     RoundItem,
     RoundParticipant,
+    RoundSection,
     Submission,
     Survey,
     SurveyKind,
@@ -49,6 +50,15 @@ class Pair:
     label_b: str
 
 
+@dataclass
+class Section:
+    """A heading between entries: it starts at entry `start` (an index into that round's entries) and runs up to the
+    next section's start."""
+
+    title: str
+    start: int
+
+
 # The functions flush but never commit: the route owns the transaction, so a refusal leaves nothing behind.
 
 
@@ -75,6 +85,49 @@ def _clean(title: str | None, texts: list[str] | None) -> tuple[str | None, list
         if len({t.casefold() for t in texts}) != len(texts):
             raise Refused("items_duplicate")
     return title, texts
+
+
+def _clean_sections(sections: Sequence[Section] | None, length: int, *, filled: bool) -> list[Section]:
+    """Trimmed and checked headings over `length` entries. filled: every section has an entry (what is sent); a draft
+    may hold empty ones."""
+    sections = [Section(s.title.strip(), s.start) for s in sections or []]
+    if len(sections) > MAX_SECTIONS:
+        raise Refused("too_many_sections", max=MAX_SECTIONS)
+    for s in sections:
+        if not s.title:
+            raise Refused("section_title_missing")
+        if len(s.title) > MAX_SECTION_TITLE:
+            raise Refused("section_title_too_long", max=MAX_SECTION_TITLE)
+    starts = [s.start for s in sections]
+    if any(not 0 <= s <= length for s in starts) or starts != sorted(starts):
+        raise Refused("section_bad_start")
+    if filled:
+        for s, end in zip(sections, starts[1:] + [length]):
+            if s.start == end:
+                raise Refused("section_empty", title=s.title)
+    return sections
+
+
+def _kept_starts(sections: Sequence[Section] | None, kept: Sequence[bool]) -> list[Section]:
+    """A draft drops the form's empty rows: each heading moves with the entries it had (its start counts the kept
+    entries before it). Starts outside the rows are refused first, as for any survey."""
+    sections = list(sections or [])
+    starts = [s.start for s in sections]
+    if any(not 0 <= s <= len(kept) for s in starts) or starts != sorted(starts):
+        raise Refused("section_bad_start")
+    return [Section(s.title, sum(kept[: s.start])) for s in sections]
+
+
+def _set_sections(rnd: Round, sections: Sequence[Section]) -> None:
+    if rnd.sections:
+        # The old rows go first: the new ones reuse their keys (round, position)
+        rnd.sections.clear()
+        object_session(rnd).flush()
+    rnd.sections[:] = [RoundSection(position=i, title=s.title, start=s.start) for i, s in enumerate(sections)]
+
+
+def _stored_sections(rnd: Round) -> list[Section]:
+    return [Section(s.title, s.start) for s in rnd.sections]
 
 
 def _only_own_kind(kind: SurveyKind, items, question, pairs) -> None:
@@ -205,10 +258,13 @@ def create_survey(
     kind: str = "yes_no",
     question: str | None = None,
     pairs: list[Pair] | None = None,
+    sections: Sequence[Section] | None = None,
 ) -> Survey:
-    """items for a yes/no survey, question and pairs for a picture survey; the other kind's are refused."""
+    """items for a yes/no survey, question and pairs for a picture survey; the other kind's are refused. sections:
+    headings over whichever of them the survey has."""
     kind = SurveyKind(kind)
     title, items, question, pairs = _checked_content(db, author, kind, title, items, question, pairs)
+    sections = _clean_sections(sections, len(pairs if kind == SurveyKind.PICTURES else items), filled=True)
     people = _checked_people(db, participant_ids)
     now = timeutil.utcnow()
     survey = Survey(author_id=author.id, title=title, kind=kind, question=question, created_at=now)
@@ -222,6 +278,7 @@ def create_survey(
     else:
         for position, text in enumerate(items):
             rnd.items.append(RoundItem(item_id=_new_item(db, survey), position=position, text=text))
+    _set_sections(rnd, sections)
     rnd.participants.extend(RoundParticipant(user_id=p.id) for p in people)
     db.flush()
     return survey
@@ -294,13 +351,20 @@ def save_draft(
     items: list[str],
     question: str | None,
     pairs: list[Pair],
+    sections: Sequence[Section] | None = None,
 ) -> Survey:
     """A new draft (survey None), or the draft's whole content replaced: its kind may change too. A sent survey is
-    refused."""
+    refused. sections: headings over the given items (or pairs), empty rows included; they may be empty for now."""
     kind = SurveyKind(kind)
     if survey is not None and not is_draft(survey):
         raise Conflict("already_sent")
+    if kind == SurveyKind.PICTURES:
+        kept = [bool((p.picture_a or "").strip() or (p.picture_b or "").strip()) for p in pairs]
+    else:
+        kept = [bool(t.strip()) for t in items]
+    sections = _kept_starts(sections, kept)
     title, items, question, pairs = _draft_content(db, author, kind, title, items, question, pairs)
+    sections = _clean_sections(sections, len(pairs if kind == SurveyKind.PICTURES else items), filled=False)
     if survey is None:
         survey = Survey(author_id=author.id, title=title, kind=kind, question=question, created_at=timeutil.utcnow())
         survey.rounds.append(Round(number=1, opened_at=None))
@@ -321,6 +385,7 @@ def save_draft(
     else:
         for position, text in enumerate(items):
             rnd.items.append(RoundItem(item_id=_new_item(db, survey), position=position, text=text))
+    _set_sections(rnd, sections)
     db.flush()
     return survey
 
@@ -342,6 +407,7 @@ def send_draft(db: Session, survey: Survey, participant_ids: Sequence[int]) -> S
         survey.question if is_pictures else None,
         stored if is_pictures else None,
     )
+    _clean_sections(_stored_sections(rnd), len(rnd.items), filled=True)
     people = _checked_people(db, participant_ids)
     now = timeutil.utcnow()
     _still_draft(db, rnd, opened_at=now)
@@ -365,10 +431,19 @@ def edit_open_round(
     remove_ids: Sequence[int] = (),
     question: str | None = None,
     labels: Sequence[tuple[int, str, str]] | None = None,
+    section_titles: Sequence[tuple[int, str]] | None = None,
 ) -> Round:
     """items: a yes/no survey's wording; question and labels ((item id, label A, label B) for the pairs to change):
-    a picture survey's. None: unchanged."""
+    a picture survey's. section_titles: (position, title) of the sections to rename. None: unchanged."""
     rnd = _open_round(survey)
+    renames = None
+    if section_titles is not None:
+        positions = [p for p, _ in section_titles]
+        # Only renames: which sections there are changes with the next round, as which entries there are
+        if len(set(positions)) != len(positions) or not set(positions) <= {s.position for s in rnd.sections}:
+            raise Conflict("sections_fixed_while_open")
+        cleaned = _clean_sections([Section(t, 0) for _, t in section_titles], 0, filled=False)
+        renames = {p: s.title for p, s in zip(positions, cleaned)}
     is_pictures = survey.kind == SurveyKind.PICTURES
     if is_pictures and items is not None:
         # A pair's text is made from its labels; its pictures stay as they are until the next round
@@ -386,6 +461,10 @@ def edit_open_round(
             raise Conflict("pictures_fixed_while_open")
     if title is not None:
         survey.title = title
+    if renames:
+        # A heading is not asked: renaming it asks nobody to check their answers again
+        for s in rnd.sections:
+            s.title = renames.get(s.position, s.title)
     if is_pictures and question is not None:
         # Not a rewording: the question's wording rarely changes what people pick
         survey.question = question
@@ -460,8 +539,9 @@ def send_again(
     *,
     question: str | None = None,
     pairs: list[Pair] | None = None,
+    sections: Sequence[Section] | None = None,
 ) -> Round:
-    """items for a yes/no survey, question and pairs for a picture survey. A pair keeps its item (its row in the
+    """items for a yes/no survey, question and pairs for a picture survey, sections: headings over them. A pair keeps its item (its row in the
     comparison) only while its two pictures stay the same, A and B in place; otherwise it starts a new one."""
     last = current_round(survey)
     if is_draft(survey):
@@ -477,6 +557,7 @@ def send_again(
     else:
         title, texts = _clean(title, [i.text for i in items])
         entries = items
+    sections = _clean_sections(sections, len(entries), filled=True)
     if not participant_ids:
         raise Refused("participants_missing")
     people = _people(db, participant_ids)
@@ -504,6 +585,7 @@ def send_again(
             rnd.items.append(_pair_item(item_id, position, entry))
         else:
             rnd.items.append(RoundItem(item_id=item_id, position=position, text=texts[position]))
+    _set_sections(rnd, sections)
     rnd.participants.extend(RoundParticipant(user_id=p.id) for p in people)
     db.flush()
     return rnd

@@ -13,7 +13,7 @@ def _migrated(tmp_path):
 def test_fresh_database_upgrades_to_head(tmp_path):
     engine = _migrated(tmp_path)
     assert {"users", "alembic_version"} <= set(inspect(engine).get_table_names())
-    assert database_setup.HEAD == "0004"
+    assert database_setup.HEAD == "0005"
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == database_setup.HEAD
 
@@ -117,3 +117,12 @@ def test_0004_downgrade_removes_drafts_completely(tmp_path):
             assert run(f"SELECT survey_id FROM {table}").scalars().all() == [sent], table
         assert run("SELECT count(*) FROM round_items").scalar() == 1
         assert run("PRAGMA foreign_key_check").all() == []
+
+
+def test_0005_adds_and_removes_round_sections(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path}/m.db")
+    database_setup.setup(engine)
+    columns = {c["name"] for c in inspect(engine).get_columns("round_sections")}
+    assert columns == {"round_id", "position", "title", "start"}
+    database_setup.run(engine, command.downgrade, "0004")
+    assert "round_sections" not in inspect(create_engine(f"sqlite:///{tmp_path}/m.db")).get_table_names()

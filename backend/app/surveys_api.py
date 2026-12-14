@@ -9,7 +9,7 @@ from . import auth, schemas, surveys, visibility
 from .database import get_db
 from .errors import Conflict
 from .models import Survey, User
-from .surveys import ItemText, Pair
+from .surveys import ItemText, Pair, Section
 
 router = APIRouter(tags=["surveys"])
 
@@ -123,6 +123,7 @@ def _view(db: Session, survey: Survey, viewer: auth.Viewer) -> schemas.SurveyVie
                 )
                 for ri in rnd.items
             ],
+            sections=_sections_out(rnd),
         ),
         my_answers=answers if mine else None,
         my_submitted_at=my_at,
@@ -142,15 +143,38 @@ def get_survey(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), d
 def create(body: schemas.SurveyIn, viewer: auth.Viewer = Depends(auth.get_viewer), db: Session = Depends(get_db)):
     pairs = [Pair(None, p.picture_a, p.picture_b, p.label_a, p.label_b) for p in body.pairs]
     survey = surveys.create_survey(
-        db, viewer.user, body.title, body.items, body.participants, kind=body.kind, question=body.question, pairs=pairs
+        db,
+        viewer.user,
+        body.title,
+        body.items,
+        body.participants,
+        kind=body.kind,
+        question=body.question,
+        pairs=pairs,
+        sections=_sections(body.sections),
     )
     db.commit()
     return schemas.CreatedOut(id=survey.id)
 
 
+def _sections(given: list[schemas.SectionIn]) -> list[Section]:
+    return [Section(s.title, s.start) for s in given]
+
+
+def _sections_out(rnd) -> list[schemas.SectionOut]:
+    return [schemas.SectionOut(position=s.position, title=s.title, start=s.start) for s in rnd.sections]
+
+
 def _draft_args(body: schemas.DraftIn) -> dict:
     pairs = [Pair(None, p.picture_a, p.picture_b, p.label_a, p.label_b) for p in body.pairs]
-    return {"kind": body.kind, "title": body.title, "items": body.items, "question": body.question, "pairs": pairs}
+    return {
+        "kind": body.kind,
+        "title": body.title,
+        "items": body.items,
+        "question": body.question,
+        "pairs": pairs,
+        "sections": _sections(body.sections),
+    }
 
 
 @router.post("/drafts", response_model=schemas.CreatedOut, status_code=201)
@@ -199,6 +223,7 @@ def edit_round(
         remove_ids=body.remove,
         question=body.question,
         labels=labels,
+        section_titles=None if body.sections is None else [(s.position, s.title) for s in body.sections],
     )
     db.commit()
     return _view(db, survey, viewer)
@@ -219,7 +244,16 @@ def again(
     survey = visibility.load_as_author(db, survey_id, viewer)
     items = [ItemText(i.item_id, i.text) for i in body.items]
     pairs = [Pair(p.item_id, p.picture_a, p.picture_b, p.label_a, p.label_b) for p in body.pairs]
-    surveys.send_again(db, survey, body.title, items, body.participants, question=body.question, pairs=pairs)
+    surveys.send_again(
+        db,
+        survey,
+        body.title,
+        items,
+        body.participants,
+        question=body.question,
+        pairs=pairs,
+        sections=_sections(body.sections),
+    )
     db.commit()
     return _view(db, survey, viewer)
 
@@ -279,6 +313,7 @@ def results(survey_id: str, viewer: auth.Viewer = Depends(auth.get_viewer), db: 
                 submitted=len(rnd.submissions),
                 total=_total(rnd),
                 items=[schemas.ResultItem(item_id=ri.item_id, text=ri.text, **_pair_fields(ri)) for ri in rnd.items],
+                sections=_sections_out(rnd),
                 answers=[
                     schemas.ResultAnswer(
                         person=person(by_id[a.user_id]),

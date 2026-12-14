@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .limits import MAX_ITEM, MAX_ITEMS, MAX_TITLE, MIN_ITEMS
+from .limits import MAX_ITEM, MAX_ITEMS, MAX_SECTION_TITLE, MAX_SECTIONS, MAX_TITLE, MIN_ITEMS
 
 from .models import AnswerValue, SurveyKind, UserRole
 
@@ -87,6 +87,25 @@ class HomeOut(BaseModel):
     drafts: list[DraftRow]
 
 
+class SectionOut(BaseModel):
+    # Known by its place among the round's sections (renames name it so)
+    position: int
+    title: str
+    # The position of its first entry in the round's entries
+    start: int
+
+
+class SectionIn(BaseModel):
+    title: str
+    # Index into the request's own items (or pairs) of the section's first entry
+    start: int
+
+
+class SectionTitleIn(BaseModel):
+    position: int
+    title: str
+
+
 class RoundItemOut(BaseModel):
     item_id: int
     # A pair's text: its labels "A / B", "" when it has none
@@ -108,6 +127,7 @@ class RoundView(BaseModel):
     opened_at: datetime | None
     closed_at: datetime | None
     items: list[RoundItemOut]
+    sections: list[SectionOut]
 
 
 class ParticipantOut(BaseModel):
@@ -163,6 +183,7 @@ class DraftIn(BaseModel):
     items: list[str] = []
     question: str | None = None
     pairs: list[DraftPairIn] = []
+    sections: list[SectionIn] = []
 
 
 class SendIn(BaseModel):
@@ -177,7 +198,18 @@ class SurveyIn(BaseModel):
     # pictures: the question and the pairs
     question: str | None = None
     pairs: list[PairIn] = []
+    # Headings between the items (or pairs)
+    sections: list[SectionIn] = []
     participants: list[int]
+
+
+class ImportSection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=MAX_SECTION_TITLE, description="The topic's heading.")
+    items: list[Annotated[str, Field(min_length=1, max_length=MAX_ITEM)]] = Field(
+        min_length=1, max_length=MAX_ITEMS, description="The options or questions under this heading."
+    )
 
 
 class SurveyImport(BaseModel):
@@ -188,20 +220,32 @@ class SurveyImport(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         json_schema_extra={
+            # Entries counted over items and sections together (no JSON Schema keyword says that): for the page
+            "x-min-entries": MIN_ITEMS,
             "description": (
                 "One family survey. Answer with exactly one JSON object matching this schema and nothing else. "
                 "Each item is one option or question that every participant answers with yes, maybe or no. "
                 "Write the texts in the language of the conversation. Items must differ from each other "
-                "(ignoring upper and lower case) and must not be blank."
+                "(ignoring upper and lower case) and must not be blank. When the items fall into topics, put them "
+                "into sections (a heading each); items without a topic go into the top-level items. There must be "
+                "at least one item in all."
             )
         },
     )
 
     title: str = Field(min_length=1, max_length=MAX_TITLE, description="Short title of the survey.")
     items: list[Annotated[str, Field(min_length=1, max_length=MAX_ITEM)]] = Field(
-        min_length=MIN_ITEMS,
+        default=[],
         max_length=MAX_ITEMS,
-        description="The options or questions, one per entry, each answered yes / maybe / no.",
+        description=(
+            "The options or questions without a topic, one per entry, each answered yes / maybe / no. Shown before "
+            f"the sections. Together with the sections' items at most {MAX_ITEMS}."
+        ),
+    )
+    sections: list[ImportSection] = Field(
+        default=[],
+        max_length=MAX_SECTIONS,
+        description="Topics, each a heading with its own items, in the order they should be shown. Optional.",
     )
     participants: list[str] = Field(
         default=[],
@@ -231,6 +275,8 @@ class RoundEditIn(BaseModel):
     # pictures: the question; labels of the pairs to change, each one of the open round's (pictures can't change)
     question: str | None = None
     labels: list[PairLabelsIn] | None = None
+    # Renames of the open round's sections (which sections there are changes with the next round only)
+    sections: list[SectionTitleIn] | None = None
     add: list[int] = []
     remove: list[int] = []
 
@@ -257,6 +303,7 @@ class AgainIn(BaseModel):
     # pictures
     question: str | None = None
     pairs: list[AgainPairIn] = []
+    sections: list[SectionIn] = []
     participants: list[int]
 
 
@@ -299,6 +346,7 @@ class RoundResult(BaseModel):
     submitted: int
     total: int
     items: list[ResultItem]
+    sections: list[SectionOut]
     answers: list[ResultAnswer]
 
 

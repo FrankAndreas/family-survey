@@ -414,6 +414,11 @@ export interface components {
              * @default []
              */
             pairs: components["schemas"]["AgainPairIn"][];
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionIn"][];
             /** Participants */
             participants: number[];
         };
@@ -532,6 +537,11 @@ export interface components {
              * @default []
              */
             pairs: components["schemas"]["DraftPairIn"][];
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionIn"][];
         };
         /** DraftPairIn */
         DraftPairIn: {
@@ -752,6 +762,8 @@ export interface components {
             question?: string | null;
             /** Labels */
             labels?: components["schemas"]["PairLabelsIn"][] | null;
+            /** Sections */
+            sections?: components["schemas"]["SectionTitleIn"][] | null;
             /**
              * Add
              * @default []
@@ -801,6 +813,8 @@ export interface components {
             total: number;
             /** Items */
             items: components["schemas"]["ResultItem"][];
+            /** Sections */
+            sections: components["schemas"]["SectionOut"][];
             /** Answers */
             answers: components["schemas"]["ResultAnswer"][];
         };
@@ -814,6 +828,31 @@ export interface components {
             closed_at: string | null;
             /** Items */
             items: components["schemas"]["RoundItemOut"][];
+            /** Sections */
+            sections: components["schemas"]["SectionOut"][];
+        };
+        /** SectionIn */
+        SectionIn: {
+            /** Title */
+            title: string;
+            /** Start */
+            start: number;
+        };
+        /** SectionOut */
+        SectionOut: {
+            /** Position */
+            position: number;
+            /** Title */
+            title: string;
+            /** Start */
+            start: number;
+        };
+        /** SectionTitleIn */
+        SectionTitleIn: {
+            /** Position */
+            position: number;
+            /** Title */
+            title: string;
         };
         /** SendIn */
         SendIn: {
@@ -838,6 +877,11 @@ export interface components {
              * @default []
              */
             pairs: components["schemas"]["PairIn"][];
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionIn"][];
             /** Participants */
             participants: number[];
         };
