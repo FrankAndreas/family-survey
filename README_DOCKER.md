@@ -194,8 +194,10 @@ of the memory (image `ghcr.io/frankandreas/family-survey-backend-go`). Switching
 marked `# Python` in the backend service; the replacements are in the comment above them.
 
 **Measure first**, with the Python backend after a day of normal use (`VmRSS` + `VmSwap` of the container's main
-process, so memory pushed out to swap still counts; `docker stats` as well). `scripts/measure-memory.sh` reads them;
-copy it to the app folder (on the NAS it needs sudo to find the container's process):
+process, so memory pushed out to swap still counts; `docker stats` as well). `scripts/measure-memory.sh` reads them
+and splits `VmRSS` into `RssAnon` and `RssFile`: compare `RssAnon + VmSwap`, the memory that competes for RAM and
+swap (`RssFile` is shared libraries, which the kernel drops and reads again). Copy it to the app folder (on the NAS it
+needs sudo to find the container's process):
 
 ```bash
 sudo ./measure-memory.sh survey-backend
@@ -223,9 +225,8 @@ During the trial:
   at start (the log says which), so switch back to Python and let it update the database first.
 - Pictures uploaded under Python and uploaded again under Go are stored a second time (Go's WebP bytes differ), a
   one-off duplicate in "My pictures".
-- The update script's database backup runs Python inside the backend container, which the Go image doesn't have: the
-  nightly update stops at the backup ("database backup failed, not updating") and changes nothing. Update by hand
-  (`sudo docker-compose pull && sudo docker-compose up -d`) after a manual copy of `./data/survey.db`, or switch back.
+- The update script backs up the database with either image (the Go one has `survey backup -` instead of Python);
+  copy the new `nas-update.sh` to the app folder before switching.
 - `docker compose up --build` builds `./backend` (the Python one) whatever the image line says; use the published
   images.
 - The check under "Reaching the internet" runs Python, which the Go image doesn't have: run it before switching.

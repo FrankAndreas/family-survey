@@ -421,3 +421,24 @@ func TestACancelledWaiterLeavesTheQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// After every picture, read or refused, the C memory libvips freed goes back to the system (malloc_trim), while the
+// slot is still held so no other picture is being decoded meanwhile.
+func TestFreedMemoryIsGivenBackAfterEachPicture(t *testing.T) {
+	var calls, outside int
+	defer pictures.AfterProcessing(func(held bool) {
+		calls++
+		if !held {
+			outside++
+		}
+	})()
+	if _, err := pictures.Process(context.Background(), sample(t, "jpeg.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pictures.Process(context.Background(), []byte("not a picture")); err == nil {
+		t.Fatal("not a picture was read")
+	}
+	if calls != 2 || outside != 0 {
+		t.Errorf("%d calls, %d outside the slot", calls, outside)
+	}
+}

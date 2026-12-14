@@ -2,8 +2,8 @@
 
 Sets up invented people in a family hub (fresh, Admin PIN 1111), runs the same session against each backend and
 compares the answers: status, the headers that matter, JSON bodies with uuids (numbered in the order they appear),
-times and byte counts normalised; 422 by status and the `Value error, <code>` codes only; pictures by type and size
-(± 1 px). Standard library only.
+times (to their shape: with or without microseconds) and byte counts normalised; 422 by status and the
+`Value error, <code>` codes only; pictures by type and size (± 1 px). Standard library only.
 
     python3 scripts/contract_session.py --hub http://localhost:8132 \
         python=http://localhost:8102 go=http://localhost:8103
@@ -323,7 +323,7 @@ def multipart_without_file():
 
 
 def normalise(value, uuids):
-    """uuids numbered in the order they appear, times and byte counts as placeholders."""
+    """uuids numbered in the order they appear, times (by their shape) and byte counts as placeholders."""
     if isinstance(value, dict):
         return {k: "<bytes>" if k == "bytes" and isinstance(v, int) else normalise(v, uuids)
                 for k, v in value.items()}
@@ -332,8 +332,9 @@ def normalise(value, uuids):
     if isinstance(value, str):
         if UUID.match(value.lower()):
             return uuids.setdefault(value.lower(), f"<uuid{len(uuids) + 1}>")
-        if TIME.match(value):
-            return "<time>"
+        if m := TIME.match(value):
+            # The shape stays: FastAPI writes microseconds (6 digits) only when they are not zero
+            return f"<time.{len(m.group(1)) - 1}>" if m.group(1) else "<time>"
     return value
 
 
@@ -387,6 +388,9 @@ def main():
         if args.dump:
             Path(args.dump, f"{name}.json").write_text(json.dumps(runs[name], indent=1, ensure_ascii=False))
     (first, a), (second, b) = runs.items()
+    if len(a) != len(b):
+        print(f"{first} gave {len(a)} answers, {second} {len(b)}")
+        return 1
     found = 0
     for (step, x), (_, y) in zip(a, b):
         for d in differences(x, y):
