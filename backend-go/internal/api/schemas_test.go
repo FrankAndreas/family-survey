@@ -84,3 +84,62 @@ func TestRequestTypesTakeWhatPydanticTakes(t *testing.T) {
 		t.Errorf("a kind that doesn't exist: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// A list the Python API answers as [] must never be null: a nil slice of a response is sent as [], except where the
+// field says it may be null (nullable: Python's `list | None`).
+func TestNilListsOfResponsesAreSentEmpty(t *testing.T) {
+	mux := http.NewServeMux()
+	h := humago.New(mux, newConfig())
+	register := func(path string, value any) {
+		huma.Register(h, huma.Operation{OperationID: path, Method: http.MethodGet, Path: path},
+			func(context.Context, *struct{}) (*struct{ Body any }, error) { return &struct{ Body any }{value}, nil })
+	}
+	register("/home", HomeOut{})
+	register("/round", RoundView{})
+	register("/result", ResultsOut{Rounds: []RoundResult{{}}})
+	register("/categories", CategoriesOut{})
+	register("/people", []PersonOut(nil))
+	register("/survey", SurveyView{})
+	get := func(path string) string {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return strings.TrimSpace(rec.Body.String())
+	}
+	for path, want := range map[string]string{
+		"/home":       `{"to_answer":[],"mine":[],"drafts":[]}`,
+		"/round":      `{"number":0,"opened_at":null,"closed_at":null,"items":[],"sections":[]}`,
+		"/categories": `{"categories":[],"uncategorised":0}`,
+		"/people":     `[]`,
+	} {
+		if got := get(path); got != want {
+			t.Errorf("%s: %s, want %s", path, got, want)
+		}
+	}
+	if got := get("/result"); !strings.Contains(got, `"items":[]`) || !strings.Contains(got, `"sections":[]`) ||
+		!strings.Contains(got, `"answers":[]`) || strings.Contains(got, "null,") && !strings.Contains(got, `"closed_at":null`) {
+		t.Errorf("/result: %s", got)
+	}
+	// Nullable lists stay null (the viewer isn't the author), the others are empty
+	got := get("/survey")
+	for _, want := range []string{`"participants":null`, `"default_participants":null`, `"my_answers":null`, `"items":[]`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("/survey lacks %s: %s", want, got)
+		}
+	}
+}
+
+// Python: participants is a required list[int], null is a 422 (never treated as empty)
+func TestParticipantsNullIsRefused(t *testing.T) {
+	mux := http.NewServeMux()
+	h := humago.New(mux, newConfig())
+	huma.Post(h, "/survey", func(_ context.Context, in *struct{ Body SurveyIn }) (*struct{}, error) { return nil, nil })
+	for _, body := range []string{`{"title":"T","participants":null}`, `{"title":"T"}`} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/survey", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		mux.ServeHTTP(rec, req)
+		if rec.Code != 422 || !strings.Contains(rec.Body.String(), `"participants"`) {
+			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+}
