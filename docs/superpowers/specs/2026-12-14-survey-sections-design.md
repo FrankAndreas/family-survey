@@ -65,8 +65,8 @@ schema description tells the AI to use sections for topics. Picture surveys stil
   no surveys yet), so the table must still come from a migration, not from rewriting 0001–0004.
 - **API:** every input that carries entries or pairs (`SurveyIn`, `DraftIn`, `AgainIn`) gets
   `sections: [{title, start}]`, `start` counting into its own `items` / `pairs` list, starts in ascending order and
-  each between 0 and the list's length. `RoundView` and `RoundResult` return `sections: [{id, title, start}]`.
-  `RoundEditIn` gets `sections: [{section_id, title}]` for renames. Drafts drop blank entries on save, as today, and
+  each between 0 and the list's length. `RoundView` and `RoundResult` return `sections: [{position, title, start}]`.
+  `RoundEditIn` gets `sections: [{position, title}]` for renames (a section is known by its position in the round). Drafts drop blank entries on save, as today, and
   the section starts move with them.
 - Sections belong to a round, like the entries' wording: each round keeps the headings it was shown with.
 
