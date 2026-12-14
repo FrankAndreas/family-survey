@@ -108,3 +108,14 @@ export const openViewInactiveSubmitted: SurveyView = {
     ...openView,
     participants: openView.participants!.map((p) => (p.person.id === admin.id ? { ...p, submitted: true } : p)),
 };
+
+// threeRounds with headings: round 3 puts both its items under "Essen"; in round 2 See and Kino were under "Draussen"
+export const FOOD = 'Essen';
+export const OUT = 'Draussen';
+export const sectionedRounds: ResultsOut = {
+    rounds: [
+        threeRounds.rounds[0],
+        { ...threeRounds.rounds[1], sections: [{ position: 0, title: OUT, start: 1 }] },
+        { ...threeRounds.rounds[2], sections: [{ position: 0, title: FOOD, start: 0 }] },
+    ],
+};

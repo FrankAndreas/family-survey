@@ -37,6 +37,9 @@ const de = {
         empty: 'Starte eine Umfrage, und die Familie antwortet mit Ja, Vielleicht oder Nein.',
     },
     answer: {
+        setAll: 'Alle:',
+        setAllGroup: 'Alle Punkte in «{{title}}» gleich beantworten',
+        setAllTo: 'Alle in «{{title}}»: {{value}}',
         from: 'von {{name}}',
         yes: 'Ja',
         maybe: 'Vielleicht',

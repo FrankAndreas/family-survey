@@ -28,7 +28,7 @@ export default function ItemListEditor({ items, sections, onChange, fixed = fals
         const next = moveItem(items, sections, from, by);
         onChange(next.items, next.sections);
     };
-    const headings = (at: number) => <SectionHeadings sections={sections} length={items.length} at={at} fixed={fixed} onChange={(next) => onChange(items, next)} />;
+    const headings = (at: number) => <SectionHeadings key={`headings-${at}`} sections={sections} length={items.length} at={at} fixed={fixed} onChange={(next) => onChange(items, next)} />;
     return (
         <div className="space-y-2">
             <ul className="space-y-3">

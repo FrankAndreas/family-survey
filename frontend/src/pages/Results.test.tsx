@@ -8,7 +8,7 @@ import * as surveys from '../surveys';
 import Results from './Results';
 import { failure } from './Answer.test-helper';
 import { pictureClosed, pictureOpen, pictureResults } from './Pictures.test-helper';
-import { closedResults, closedView, openView, openViewInactiveSubmitted, results } from './Results.test-helper';
+import { closedResults, closedView, FOOD, OUT, openView, openViewInactiveSubmitted, results, sectionedRounds } from './Results.test-helper';
 
 vi.mock('../surveys', async (original) => ({
     ...(await original<typeof import('../surveys')>()),
@@ -125,6 +125,18 @@ describe('results page', () => {
         expect(within(row('Kino')).getByText('–')).toBeInTheDocument();
         expect(within(table).getByRole('rowheader', { name: 'Zoo' })).toBeInTheDocument();
         await waitFor(() => expect(Element.prototype.scrollTo).toHaveBeenCalled());
+    });
+
+    it('shows the headings between the rows, each item under its latest heading', async () => {
+        getSurvey.mockResolvedValue(openView);
+        getResults.mockResolvedValue(sectionedRounds);
+        show();
+        await screen.findByText('Pizza');
+        const firstCells = within(screen.getByRole('table'))
+            .getAllByRole('row')
+            .slice(1)
+            .map((tr) => tr.querySelector('th')!.textContent);
+        expect(firstCells).toEqual([FOOD, 'Pizza', 'Wandern', OUT, 'See', 'Kino', 'Zoo']);
     });
 
     it('tapping a cell shows the names per answer, old wording marked', async () => {

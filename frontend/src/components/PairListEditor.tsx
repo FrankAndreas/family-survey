@@ -42,7 +42,7 @@ export default function PairListEditor({ pairs, sections, onChange, limits, maxS
         change(next.items, next.sections);
     };
     const headings = (at: number) => (
-        <SectionHeadings sections={sections} length={pairs.length} at={at} fixed={locked} onChange={(next) => change(latest.current.pairs, next)} />
+        <SectionHeadings key={`headings-${at}`} sections={sections} length={pairs.length} at={at} fixed={locked} onChange={(next) => change(latest.current.pairs, next)} />
     );
     return (
         <div className="space-y-3">

@@ -28,7 +28,7 @@ export default defineConfig({
         screenshot: 'only-on-failure',
     },
     projects: [
-        { name: 'desktop', testMatch: /(axe|survey|visibility|import|pictures|drafts)\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+        { name: 'desktop', testMatch: /(axe|survey|visibility|import|pictures|drafts|sections)\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
         { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /(phone|axe)\.spec\.ts/ },
     ],
     webServer: [

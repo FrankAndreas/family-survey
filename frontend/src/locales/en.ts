@@ -39,6 +39,9 @@ const en: typeof de = {
         empty: 'Start a survey and the family answers with yes, maybe or no.',
     },
     answer: {
+        setAll: 'All:',
+        setAllGroup: 'Answer every item in “{{title}}” the same',
+        setAllTo: 'All in “{{title}}”: {{value}}',
         from: 'from {{name}}',
         yes: 'Yes',
         maybe: 'Maybe',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRows, type PairCell, type YesNoCell } from './comparison';
-import { results, threeRounds } from './pages/Results.test-helper';
+import { FOOD, OUT, results, sectionedRounds, threeRounds } from './pages/Results.test-helper';
 import { pictureResults } from './pages/Pictures.test-helper';
 
 // A yes/no survey's cell
@@ -71,5 +71,21 @@ describe('buildRows for picture surveys', () => {
         expect(rows.map((r) => r.itemId)).toEqual([20, 23, 22]);
         expect(rows.find((r) => r.itemId === 22)!.cells[1]).toBeNull();
         expect(rows.find((r) => r.itemId === 23)!.cells[0]).toBeNull();
+    });
+});
+
+describe('buildRows with sections', () => {
+    it('groups rows by latest section: each item under the heading it had in the last round it was in', () => {
+        const rows = buildRows(sectionedRounds);
+        expect(rows.map((r) => [r.itemId, r.section])).toEqual([
+            [14, FOOD],
+            [10, FOOD],
+            [11, OUT],
+            [13, OUT],
+            [12, null],
+        ]);
+    });
+    it('no headings without sections', () => {
+        expect(buildRows(results).every((r) => r.section === null)).toBe(true);
     });
 });

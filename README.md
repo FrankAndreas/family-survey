@@ -22,6 +22,9 @@ default, English per person.
   a count per pair. "My pictures" (link on the start page) holds the collection with labels, categories and search.
 - **Drafts**: "Save draft" keeps an unfinished survey for later, seen only by its author (listed under "Drafts" on the
   start page); the people are chosen when it is started.
+- **Sections**: headings between the items or pairs (up to 10, e.g. "Unterkunft", "Essen" for a holiday), each
+  round keeping its own; in a yes/no survey "All: Yes · Maybe · No" answers a whole section at once (each item can
+  still change before Submit). The results show the same headings. The import schema has `sections` too.
 - Phone first: big buttons, the comparison table scrolls sideways with the item column fixed, three themes, German and English per person.
 
 The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-family-survey-design.md).
