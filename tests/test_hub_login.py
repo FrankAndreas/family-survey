@@ -372,3 +372,48 @@ def test_two_logins_of_one_person_dont_take_turns(client, family_hub, monkeypatc
         assert me(client, phone).status_code == 200
         assert me(client, tablet).status_code == 200
     assert len(calls) <= 1
+
+
+# The routine refresh (once a minute) runs beside the request: on a NAS short of memory a hub call can take a second
+# or two, and nobody should wait for it
+
+
+@pytest.fixture
+def in_background(monkeypatch):
+    monkeypatch.setattr(hub_people, "IN_BACKGROUND", True)
+
+
+def test_the_routine_refresh_does_not_hold_up_the_request(client, family_hub, monkeypatch, in_background):
+    family_hub.add("Mia", "CHILD")
+    assert me(client, bearer(fake_hub.token("Mia"))).status_code == 200
+    family_hub.rename("Mia", "Mira")
+    release = threading.Event()
+
+    def slow_people(path, headers):
+        if path.endswith("/people"):
+            assert release.wait(5)
+        return family_hub(path, headers)
+
+    monkeypatch.setattr(hub.client, "transport", slow_people)
+    started = time.monotonic()
+    assert me(client, bearer(fake_hub.token(ADMIN))).status_code == 200
+    assert time.monotonic() - started < 1
+    # Answered before the hub did: the people are refreshed afterwards
+    release.set()
+    hub_people.wait_for_running(5)
+    with database.SessionLocal() as db:
+        assert db.query(models.User).filter(models.User.name == "Mira").count() == 1
+
+
+def test_a_hub_that_lists_no_people_now_doesnt_fail_the_request(client, family_hub, monkeypatch, in_background):
+    me(client, bearer(fake_hub.token(ADMIN)))
+    hub_people.forget()
+
+    def people_down(path, headers):
+        if path.endswith("/people"):
+            raise hub.HubUnavailable("down")
+        return family_hub(path, headers)
+
+    monkeypatch.setattr(hub.client, "transport", people_down)
+    assert me(client, bearer(fake_hub.token(ADMIN))).status_code == 200
+    hub_people.wait_for_running(5)

@@ -1,4 +1,4 @@
-import api from './api';
+import { loadConfig } from './config';
 import { browserLanguage, type Language } from './i18n';
 
 // The language before login: the browser's if it is German or English, else the app's default (DEFAULT_LANGUAGE),
@@ -7,7 +7,7 @@ export async function guestLanguage(): Promise<Language> {
     const own = browserLanguage();
     if (own) return own;
     try {
-        return (await api.get<{ default_language: Language }>('/api/config')).data.default_language;
+        return (await loadConfig()).default_language as Language;
     } catch {
         return 'de';
     }

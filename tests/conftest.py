@@ -32,6 +32,8 @@ def fresh_db(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def family_hub(monkeypatch):
     """A fake family hub instead of the real one (tests/fake_hub.py), with the parent Admin."""
+    # The routine refresh inline, so a test sees its effect at once (its own tests switch the background on)
+    monkeypatch.setattr(hub_people, "IN_BACKGROUND", False)
     fake = fake_hub.FakeHub(hub.client, on_change=hub_people.forget)
     monkeypatch.setattr(fake_hub, "current", fake, raising=False)
     monkeypatch.setattr(hub.client, "transport", fake)
