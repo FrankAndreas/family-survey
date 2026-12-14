@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"github.com/frankandreas/family-survey/backend-go/internal/api"
+	"github.com/frankandreas/family-survey/backend-go/internal/db"
+	"github.com/frankandreas/family-survey/backend-go/internal/hub"
 )
 
 const addr = ":8000"
@@ -39,9 +42,24 @@ func main() {
 }
 
 func serve() error {
+	// As the Python backend's database.py: unset means the default, an empty value is taken as it is
+	url, ok := os.LookupEnv("DATABASE_URL")
+	if !ok {
+		url = "sqlite:///./data/survey.db"
+	}
+	conn, err := db.Open(url)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if err := db.Setup(conn); err != nil {
+		return err
+	}
+	client := &hub.Client{}
+	slog.Info("Family hub", "url", client.HubURL(), "logins", client.PublicURL(), "app_key", client.AppKey())
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.New(api.Deps{}),
+		Handler:           api.New(api.Deps{DB: conn, Hub: client}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
