@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -57,8 +56,13 @@ func nullString(s sql.NullString) *string {
 	return &s.String
 }
 
-// errNotYet: sections are not served yet (they come with their own rules).
-var errNotYet = errors.New("api: sections are not served yet")
+func sections(given []SectionIn) []surveys.Section {
+	out := make([]surveys.Section, 0, len(given))
+	for _, s := range given {
+		out = append(out, surveys.Section{Title: s.Title, Start: s.Start})
+	}
+	return out
+}
 
 func pairs[P PairIn | AgainPairIn](given []P) []surveys.Pair {
 	out := []surveys.Pair{}
@@ -272,6 +276,16 @@ func (s *server) results(sv *surveys.Survey) ResultsOut {
 	return out
 }
 
+func draftContent(in DraftIn) surveys.DraftContent {
+	out := surveys.DraftContent{
+		Kind: surveys.SurveyKind(in.Kind), Title: in.Title, Items: in.Items, Question: in.Question, Sections: sections(in.Sections),
+	}
+	for _, p := range in.Pairs {
+		out.Pairs = append(out.Pairs, surveys.Pair{PictureA: p.PictureA, PictureB: p.PictureB, LabelA: p.LabelA, LabelB: p.LabelB})
+	}
+	return out
+}
+
 func itemTexts(given []AgainItemIn) []surveys.ItemText {
 	out := make([]surveys.ItemText, 0, len(given))
 	for _, i := range given {
@@ -337,11 +351,9 @@ func (s *server) registerSurveys() {
 		viewer := auth.ViewerFrom(ctx)
 		out := &struct{ Body CreatedOut }{}
 		err := s.inTx(ctx, func(d *surveys.DB) error {
-			if len(in.Body.Sections) > 0 {
-				return errNotYet
-			}
 			sv, err := surveys.Create(ctx, d, viewer.User, in.Body.Title, in.Body.Items, in.Body.Participants, surveys.Options{
 				Kind: surveys.SurveyKind(in.Body.Kind), Question: in.Body.Question, Pairs: pairs(in.Body.Pairs),
+				Sections: sections(in.Body.Sections),
 			})
 			if err != nil {
 				return err
@@ -353,15 +365,55 @@ func (s *server) registerSurveys() {
 	})
 
 	loggedIn(s, huma.Operation{
+		OperationID: "new_draft", Method: http.MethodPost, Path: "/api/drafts", Tags: tags, Summary: "New Draft",
+		DefaultStatus: http.StatusCreated,
+	}, func(ctx context.Context, in *struct{ Body DraftIn }) (*struct{ Body CreatedOut }, error) {
+		viewer := auth.ViewerFrom(ctx)
+		out := &struct{ Body CreatedOut }{}
+		err := s.inTx(ctx, func(d *surveys.DB) error {
+			sv, err := surveys.SaveDraft(ctx, d, viewer.User, nil, draftContent(in.Body))
+			if err != nil {
+				return err
+			}
+			out.Body.ID = sv.ID
+			return nil
+		})
+		return out, err
+	})
+
+	loggedIn(s, huma.Operation{
+		OperationID: "save_draft", Method: http.MethodPut, Path: "/api/drafts/{survey_id}", Tags: tags, Summary: "Save Draft",
+	}, func(ctx context.Context, in *struct {
+		SurveyID string `path:"survey_id"`
+		Body     DraftIn
+	}) (*viewOut, error) {
+		viewer := auth.ViewerFrom(ctx)
+		return s.changed(ctx, in.SurveyID, func(d *surveys.DB, sv *surveys.Survey) error {
+			_, err := surveys.SaveDraft(ctx, d, viewer.User, sv, draftContent(in.Body))
+			return err
+		})
+	})
+
+	loggedIn(s, huma.Operation{
+		OperationID: "send_draft", Method: http.MethodPost, Path: "/api/drafts/{survey_id}/send", Tags: tags,
+		Summary: "Send Draft",
+	}, func(ctx context.Context, in *struct {
+		SurveyID string `path:"survey_id"`
+		Body     SendIn
+	}) (*viewOut, error) {
+		return s.changed(ctx, in.SurveyID, func(d *surveys.DB, sv *surveys.Survey) error {
+			_, err := surveys.SendDraft(ctx, d, sv, in.Body.Participants)
+			return err
+		})
+	})
+
+	loggedIn(s, huma.Operation{
 		OperationID: "edit_round", Method: http.MethodPatch, Path: "/api/surveys/{survey_id}/round", Tags: tags,
 		Summary: "Edit Round",
 	}, func(ctx context.Context, in *struct {
 		SurveyID string `path:"survey_id"`
 		Body     RoundEditIn
 	}) (*viewOut, error) {
-		if in.Body.Sections != nil {
-			return nil, errNotYet
-		}
 		edit := surveys.Edit{
 			Title: in.Body.Title, Add: in.Body.Add, Remove: in.Body.Remove, Question: in.Body.Question,
 		}
@@ -369,6 +421,12 @@ func (s *server) registerSurveys() {
 			edit.Items = []surveys.ItemText{}
 			for _, i := range in.Body.Items {
 				edit.Items = append(edit.Items, surveys.ItemText{ItemID: &i.ItemID, Text: i.Text})
+			}
+		}
+		if in.Body.Sections != nil {
+			edit.Sections = []surveys.SectionTitle{}
+			for _, t := range in.Body.Sections {
+				edit.Sections = append(edit.Sections, surveys.SectionTitle{Position: int64(t.Position), Title: t.Title})
 			}
 		}
 		for _, l := range in.Body.Labels {
@@ -397,11 +455,8 @@ func (s *server) registerSurveys() {
 		Body     AgainIn
 	}) (*viewOut, error) {
 		return s.changed(ctx, in.SurveyID, func(d *surveys.DB, sv *surveys.Survey) error {
-			if len(in.Body.Sections) > 0 {
-				return errNotYet
-			}
 			_, err := surveys.SendAgain(ctx, d, sv, in.Body.Title, itemTexts(in.Body.Items), in.Body.Participants,
-				surveys.Options{Question: in.Body.Question, Pairs: pairs(in.Body.Pairs)})
+				surveys.Options{Question: in.Body.Question, Pairs: pairs(in.Body.Pairs), Sections: sections(in.Body.Sections)})
 			return err
 		})
 	})
