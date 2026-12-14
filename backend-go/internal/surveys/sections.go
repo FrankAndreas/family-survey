@@ -7,6 +7,7 @@ import (
 
 	"github.com/frankandreas/family-survey/backend-go/internal/db/q"
 	"github.com/frankandreas/family-survey/backend-go/internal/limits"
+	"github.com/frankandreas/family-survey/backend-go/internal/pytext"
 )
 
 // Section is a heading between entries: it starts at entry Start (an index into that round's entries) and runs up to
@@ -27,7 +28,7 @@ type SectionTitle struct {
 func cleanSections(sections []Section, length int, filled bool) ([]Section, error) {
 	out := make([]Section, 0, len(sections))
 	for _, s := range sections {
-		out = append(out, Section{pyStrip(s.Title), s.Start})
+		out = append(out, Section{pytext.Strip(s.Title), s.Start})
 	}
 	if len(out) > limits.MaxSections {
 		return nil, refused("too_many_sections", limit(limits.MaxSections))
