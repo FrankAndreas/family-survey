@@ -34,6 +34,7 @@ The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-f
 Two Docker containers (FastAPI backend with SQLite in `data/`, nginx with the React frontend) on port 8092.
 Installation on a Synology NAS, HTTPS at home, outside access and automatic updates:
 [`README_DOCKER.md`](README_DOCKER.md).
+A Go backend (`backend-go/`) is on trial as a drop-in replacement: "Trying the Go backend" in README_DOCKER.md.
 
 Background: the design in [`docs/superpowers/specs/`](docs/superpowers/specs/) and the implementation plan in
 [`docs/superpowers/plans/`](docs/superpowers/plans/).

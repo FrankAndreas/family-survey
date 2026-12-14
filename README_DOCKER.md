@@ -186,3 +186,46 @@ sudo docker-compose up -d backend frontend
 ```
 
 Re-enable the task once a fixed version is published.
+
+## Trying the Go backend
+
+A drop-in replacement of the backend, written in Go, is on trial: same API, same database, same settings, a fraction
+of the memory (image `ghcr.io/frankandreas/family-survey-backend-go`). Switching is two lines of `compose.yaml`, both
+marked `# Python` in the backend service; the replacements are in the comment above them.
+
+**Measure first**, with the Python backend after a day of normal use (`VmRSS` + `VmSwap` of the container's main
+process, so memory pushed out to swap still counts; `docker stats` as well). `scripts/measure-memory.sh` reads them;
+copy it to the app folder (on the NAS it needs sudo to find the container's process):
+
+```bash
+sudo ./measure-memory.sh survey-backend
+sudo docker stats --no-stream survey-backend
+```
+
+**Switch to Go:** back up the database (`cp ./data/survey.db ./data/survey.db.before-go`), then in `compose.yaml`
+
+```yaml
+    image: ghcr.io/frankandreas/family-survey-backend-go:latest
+      test: [ "CMD", "survey", "healthcheck" ]
+```
+
+and `sudo docker-compose up -d backend`. `GOMEMLIMIT=64MiB` (already in the environment) is the Go backend's soft
+memory cap. After a day, measure again the same way.
+
+**Switch back:** the two lines as they were (the image `ghcr.io/frankandreas/family-survey-backend:latest` and the
+`python3 …` healthcheck) and `sudo docker-compose up -d backend`. Both read and write the same database, so
+nothing is lost either way.
+
+During the trial:
+
+- The Go backend starts only on a database at the current version (Alembic `0005`, which the Python backend of
+  today leaves) or an empty one; it never changes the database's layout. A database at any other version is refused
+  at start (the log says which), so switch back to Python and let it update the database first.
+- Pictures uploaded under Python and uploaded again under Go are stored a second time (Go's WebP bytes differ), a
+  one-off duplicate in "My pictures".
+- The update script's database backup runs Python inside the backend container, which the Go image doesn't have: the
+  nightly update stops at the backup ("database backup failed, not updating") and changes nothing. Update by hand
+  (`sudo docker-compose pull && sudo docker-compose up -d`) after a manual copy of `./data/survey.db`, or switch back.
+- `docker compose up --build` builds `./backend` (the Python one) whatever the image line says; use the published
+  images.
+- The check under "Reaching the internet" runs Python, which the Go image doesn't have: run it before switching.
