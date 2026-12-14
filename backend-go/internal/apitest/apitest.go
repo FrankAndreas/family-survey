@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -112,6 +113,27 @@ type World struct {
 	// H and ID: the logins and ids of the family NewFamily sets up (api_setup.World's h and id).
 	H  map[string]Headers
 	ID map[string]int64
+
+	mu  sync.Mutex
+	now time.Time
+}
+
+// SetNow fixes the app's clock at `at` (naive UTC, as the database holds it), as conftest's now fixture does; call it
+// again to move it. Until it is called the clock is the real one.
+func (w *World) SetNow(at time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.now = at
+}
+
+// Now is the app's clock (Deps.Now): the moment SetNow fixed, or the real time.
+func (w *World) Now() time.Time {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.now.IsZero() {
+		return time.Now().UTC()
+	}
+	return w.now
 }
 
 // New is conftest's setup: an empty database, a data folder of its own, and a fake hub with the parent Admin. The
@@ -138,7 +160,7 @@ func New(t *testing.T) *World {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/_test/", testRoutes(a))
-	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a}))
+	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a, Now: w.Now}))
 	w.Handler = mux
 
 	t.Cleanup(func() {
@@ -294,3 +316,93 @@ func (w *World) AddPerson(name, role string) Headers {
 
 // RemoveFromHub: the hub no longer lists the person for the surveys; their data stays here, hidden.
 func (w *World) RemoveFromHub(name string) { w.Hub.RemoveAccess(name) }
+
+// Survey is what Create sends; the zero value is api_setup.World.create's defaults (Admin asks Lena about "Strand" and
+// "Zoo" in "Ausflug").
+type Survey struct {
+	Participants []string
+	Items        []string
+	Title        string
+	Author       string
+}
+
+// Create makes a yes/no survey through the API (api_setup.World.create) and returns its id.
+func (w *World) Create(s Survey) string {
+	w.t.Helper()
+	if s.Participants == nil {
+		s.Participants = []string{"Lena"}
+	}
+	if s.Items == nil {
+		s.Items = []string{"Strand", "Zoo"}
+	}
+	if s.Title == "" {
+		s.Title = "Ausflug"
+	}
+	if s.Author == "" {
+		s.Author = Admin
+	}
+	ids := []int64{}
+	for _, name := range s.Participants {
+		ids = append(ids, w.ID[name])
+	}
+	r := w.Call(s.Author, http.MethodPost, "/api/surveys", map[string]any{"title": s.Title, "items": s.Items, "participants": ids})
+	if r.Status != http.StatusCreated {
+		w.t.Fatalf("create: %d %s", r.Status, r.Body)
+	}
+	return r.JSON()["id"].(string)
+}
+
+// View is GET /api/surveys/<sid> as `who`.
+func (w *World) View(who, sid string) *Response {
+	w.t.Helper()
+	return w.Call(who, http.MethodGet, "/api/surveys/"+sid, nil)
+}
+
+// Items is the current round's entries as `who` sees them.
+func (w *World) Items(who, sid string) []map[string]any {
+	w.t.Helper()
+	var view struct {
+		Round struct {
+			Items []map[string]any `json:"items"`
+		} `json:"round"`
+	}
+	w.View(who, sid).Decode(&view)
+	return view.Round.Items
+}
+
+// AnswersBody is what the page would send: the round and each entry's changed_at as `who` sees them now (or as
+// items, unless nil), every entry answered with value.
+func (w *World) AnswersBody(who, sid, value string, items []map[string]any) map[string]any {
+	w.t.Helper()
+	var view struct {
+		Round struct {
+			Number int              `json:"number"`
+			Items  []map[string]any `json:"items"`
+		} `json:"round"`
+	}
+	w.View(who, sid).Decode(&view)
+	if items == nil {
+		items = view.Round.Items
+	}
+	answers := []map[string]any{}
+	for _, i := range items {
+		answers = append(answers, map[string]any{"item_id": i["item_id"], "value": value, "changed_at": i["changed_at"]})
+	}
+	return map[string]any{"round": view.Round.Number, "answers": answers}
+}
+
+// Answer submits value for every entry as `who`.
+func (w *World) Answer(who, sid, value string) *Response {
+	w.t.Helper()
+	return w.Call(who, http.MethodPut, "/api/surveys/"+sid+"/answers", w.AnswersBody(who, sid, value, nil))
+}
+
+// Home is GET /api/home as `who`, which must answer 200.
+func (w *World) Home(who string) map[string]any {
+	w.t.Helper()
+	r := w.Call(who, http.MethodGet, "/api/home", nil)
+	if r.Status != http.StatusOK {
+		w.t.Fatalf("home of %s: %d %s", who, r.Status, r.Body)
+	}
+	return r.JSON()
+}
