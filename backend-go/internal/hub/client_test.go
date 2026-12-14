@@ -520,7 +520,7 @@ func TestAnAnswerThatIsNotAnObjectOrListIsUnavailable(t *testing.T) {
 
 // A hub's answer is read up to a cap (1 MiB): a bigger one is no answer, instead of memory the NAS doesn't have.
 func TestAnAnswerOverTheCapIsUnavailable(t *testing.T) {
-	big := `[{"id": 1, "name": "` + strings.Repeat("a", 1<<20) + `", "role": "PARENT"}]`
+	big := `[{"id": 1, "name": "` + strings.Repeat("a", 1024*1024) + `", "role": "PARENT"}]`
 	newHTTPHub(t, map[string]answer{"/api/apps/k/people": {200, big}})
 	t.Setenv("HUB_APP_KEY", "k")
 	client := &hub.Client{}
