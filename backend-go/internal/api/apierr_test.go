@@ -4,7 +4,9 @@ package api_test
 // validation_error), and what the login adds to an answer.
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"sort"
@@ -127,5 +129,29 @@ func TestTheRenewHeaderGoesOnlyWithAnswersThatWentWell(t *testing.T) {
 	}
 	if got := me(w, login).Header.Get("X-Hub-Renew"); got != "1" {
 		t.Fatalf("X-Hub-Renew on a 200 = %q, want 1", got)
+	}
+}
+
+// An error no handler named (not an apierr) answers 500 as before, and is logged once with its text: uvicorn logs a
+// traceback for every unhandled exception, and nothing else here would.
+func TestAnUnexpectedErrorIsLogged(t *testing.T) {
+	var logged bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	w := apitest.New(t)
+	r := w.Get(apitest.FailRoute, apitest.Headers{"Authorization": "Bearer tok-SECRET"})
+	if r.Status != http.StatusInternalServerError {
+		t.Fatalf("status = %d: %s", r.Status, r.Body)
+	}
+	if r.Detail() != "unexpected error occurred" {
+		t.Fatalf("body = %s", r.Body)
+	}
+	lines := strings.Split(strings.TrimSpace(logged.String()), "\n")
+	if len(lines) != 1 || !strings.Contains(lines[0], "level=ERROR") || !strings.Contains(lines[0], "x") {
+		t.Fatalf("log = %q", logged.String())
+	}
+	if strings.Contains(logged.String(), "SECRET") {
+		t.Fatalf("the log has the token: %q", logged.String())
 	}
 }

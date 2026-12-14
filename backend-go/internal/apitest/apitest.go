@@ -4,6 +4,7 @@
 package apitest
 
 import (
+	"errors"
 	"bytes"
 	"context"
 	"database/sql"
@@ -48,6 +49,8 @@ const (
 	RefuseRoute = "/api/_test/refuse"
 	// ValidateRoute is a POST route without login that takes a Validated body, for the tests of the 422 contract.
 	ValidateRoute = "/api/_test/validate"
+	// FailRoute is a GET route without login whose handler returns a plain error (errors.New("x")), for the 500 log.
+	FailRoute = "/api/_test/fail"
 )
 
 // Validated is the body of ValidateRoute. Name may be at most 5 long, a Tag at most 3; a Code is refused as a
@@ -235,6 +238,11 @@ func testRoutes(a *auth.Auth) http.Handler {
 		OperationID: "test-validate", Method: http.MethodPost, Path: ValidateRoute,
 	}, func(ctx context.Context, in *struct{ Body Validated }) (*struct{ Body map[string]bool }, error) {
 		return &struct{ Body map[string]bool }{map[string]bool{"valid": true}}, nil
+	})
+	huma.Register(h, huma.Operation{
+		OperationID: "test-fail", Method: http.MethodGet, Path: FailRoute,
+	}, func(ctx context.Context, _ *struct{}) (*struct{ Body map[string]bool }, error) {
+		return nil, errors.New("x")
 	})
 	return mux
 }
