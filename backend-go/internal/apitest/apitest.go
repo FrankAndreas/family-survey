@@ -119,6 +119,10 @@ type World struct {
 	H  map[string]Headers
 	ID map[string]int64
 
+	// FetchLink answers the picture links (the route's fetcher override of the Python tests): nil is a link that
+	// does not work. The web is never reached.
+	FetchLink func(ctx context.Context, link string) ([]byte, error)
+
 	mu  sync.Mutex
 	now time.Time
 }
@@ -165,7 +169,7 @@ func New(t *testing.T) *World {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/_test/", testRoutes(a))
-	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a, Now: w.Now}))
+	mux.Handle("/", api.New(api.Deps{DB: conn, Hub: client, Auth: a, Now: w.Now, FetchLink: w.fetchLink}))
 	w.Handler = mux
 
 	t.Cleanup(func() {
@@ -177,6 +181,23 @@ func New(t *testing.T) *World {
 		conn.Close()
 	})
 	return w
+}
+
+func (w *World) fetchLink(ctx context.Context, link string) ([]byte, error) {
+	if w.FetchLink == nil {
+		return nil, apierr.New(http.StatusBadRequest, "link_failed", nil)
+	}
+	return w.FetchLink(ctx, link)
+}
+
+// Serve makes the picture links answer from `pages` (link to bytes); any other link is not found.
+func (w *World) Serve(pages map[string][]byte) {
+	w.FetchLink = func(_ context.Context, link string) ([]byte, error) {
+		if data, ok := pages[link]; ok {
+			return data, nil
+		}
+		return nil, apierr.New(http.StatusBadRequest, "link_failed", nil)
+	}
 }
 
 // NewFamily is api_setup.World: Admin writes, Lena answers, Tim is not asked, Mia is a spare; all logged in once,
