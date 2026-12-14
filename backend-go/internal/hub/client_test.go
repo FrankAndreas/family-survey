@@ -517,3 +517,14 @@ func TestAnAnswerThatIsNotAnObjectOrListIsUnavailable(t *testing.T) {
 		t.Fatalf("people object: %v", err)
 	}
 }
+
+// A hub's answer is read up to a cap (1 MiB): a bigger one is no answer, instead of memory the NAS doesn't have.
+func TestAnAnswerOverTheCapIsUnavailable(t *testing.T) {
+	big := `[{"id": 1, "name": "` + strings.Repeat("a", 1<<20) + `", "role": "PARENT"}]`
+	newHTTPHub(t, map[string]answer{"/api/apps/k/people": {200, big}})
+	t.Setenv("HUB_APP_KEY", "k")
+	client := &hub.Client{}
+	if _, err := client.FetchPeople(home("tok")); !errors.Is(err, hub.ErrUnavailable) {
+		t.Fatalf("err = %v, want ErrUnavailable", err)
+	}
+}
