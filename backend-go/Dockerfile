@@ -26,6 +26,8 @@ RUN groupadd -r -g 999 appgroup && useradd -r -u 999 -g appgroup appuser && \
 COPY --from=build /survey /usr/local/bin/survey
 
 WORKDIR /app
+# glibc's malloc: at most two arenas (instead of eight per core), so freed C memory (libvips) isn't kept in many
+ENV MALLOC_ARENA_MAX=2
 USER appuser
 
 EXPOSE 8000

@@ -6,6 +6,7 @@ package pictures
 
 /*
 #cgo pkg-config: vips
+#include <malloc.h>
 #include <stdlib.h>
 #include <vips/vips.h>
 
@@ -111,6 +112,8 @@ func Process(ctx context.Context, data []byte) (Processed, error) {
 		return Processed{}, ctx.Err()
 	}
 	defer func() { <-slot }()
+	// Deferred after the slot's release, so it runs first: still inside the slot, after process unref'd its images
+	defer release()
 	if whileProcessing != nil {
 		whileProcessing()
 	}
@@ -122,6 +125,10 @@ var slot = make(chan struct{}, 1)
 
 // whileProcessing: the tests' look inside the slot.
 var whileProcessing func()
+
+// release gives the C heap libvips freed back to the system after each picture: glibc keeps freed memory of a
+// decode (some ten MB) in its arenas otherwise, counted in the process's memory until the next picture reuses it.
+var release = func() { C.malloc_trim(0) }
 
 func process(data []byte) (Processed, error) {
 	// libvips reads the buffer while the images live: in C memory, not Go's

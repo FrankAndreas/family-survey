@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The memory a backend uses: VmRSS, VmSwap and their sum from /proc/<pid>/status (swap counted, so a process pushed
-# out to swap doesn't look small). For a container, its main process (on a NAS: run it with sudo).
+# The memory a backend uses, from /proc/<pid>/status: VmRSS (split into RssAnon and RssFile), VmSwap and the sums
+# (swap counted, so a process pushed out to swap doesn't look small). For a container, its main process (on a NAS:
+# run it with sudo).
 #   scripts/measure-memory.sh <pid|container>
 set -euo pipefail
 
@@ -26,10 +27,18 @@ fi
 awk -v pid="$pid" '
     /^Name:/ { name = $2 }
     /^VmRSS:/ { rss = $2 }
+    /^RssAnon:/ { anon = $2 }
+    /^RssFile:/ { file = $2 }
     /^VmSwap:/ { swap = $2 }
+    function line(label, kb) { printf "%-17s %8d kB  %7.1f MiB\n", label, kb, kb / 1024 }
     END {
         printf "%s (pid %s)\n", name, pid
-        printf "VmRSS   %8d kB  %7.1f MiB\n", rss, rss / 1024
-        printf "VmSwap  %8d kB  %7.1f MiB\n", swap, swap / 1024
-        printf "sum     %8d kB  %7.1f MiB\n", rss + swap, (rss + swap) / 1024
+        line("VmRSS", rss)
+        line("  RssAnon", anon)
+        line("  RssFile", file)
+        line("VmSwap", swap)
+        line("VmRSS + VmSwap", rss + swap)
+        line("RssAnon + VmSwap", anon + swap)
+        print "RssAnon + VmSwap is the memory that competes for RAM and swap; RssFile is mapped files (shared"
+        print "libraries such as libvips), which the kernel drops and reads again rather than swapping."
     }' "$status"

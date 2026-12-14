@@ -1,11 +1,12 @@
 // Command survey is the family survey backend: serve (default; --port for another port than 8000, as uvicorn's),
-// healthcheck, openapi.
+// healthcheck, openapi, backup <path|-> (a consistent copy of the database, for the update script).
 package main
 
 import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -32,8 +33,10 @@ func main() {
 		err = healthcheck()
 	case "openapi":
 		err = openapi()
+	case "backup":
+		err = backup(os.Args[2:], os.Stdout)
 	default:
-		err = fmt.Errorf("unknown command %q (serve, healthcheck, openapi)", cmd)
+		err = fmt.Errorf("unknown command %q (serve, healthcheck, openapi, backup)", cmd)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "survey:", err)
@@ -49,12 +52,7 @@ func serve(args []string) error {
 	if err := pictures.Start(); err != nil {
 		return err
 	}
-	// As the Python backend's database.py: unset means the default, an empty value is taken as it is
-	url, ok := os.LookupEnv("DATABASE_URL")
-	if !ok {
-		url = "sqlite:///./data/survey.db"
-	}
-	conn, err := db.Open(url)
+	conn, err := db.Open(databaseURL())
 	if err != nil {
 		return err
 	}
@@ -81,6 +79,23 @@ func serve(args []string) error {
 		return err
 	}
 	return nil
+}
+
+// databaseURL is as the Python backend's database.py: unset means the default, an empty value is taken as it is.
+func databaseURL() string {
+	url, ok := os.LookupEnv("DATABASE_URL")
+	if !ok {
+		url = "sqlite:///./data/survey.db"
+	}
+	return url
+}
+
+// backup writes a consistent copy of the database to the path given, or to out for "-" (the update script's backup).
+func backup(args []string, out io.Writer) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: survey backup <path|->")
+	}
+	return db.Backup(databaseURL(), args[0], out)
 }
 
 // serveAddr reads serve's options: the port, 8000 unless --port says otherwise (the browser tests run it on another).

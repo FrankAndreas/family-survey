@@ -1,6 +1,13 @@
 package main
 
-import "testing"
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/frankandreas/family-survey/backend-go/internal/db"
+)
 
 func TestServeListensOn8000OrTheGivenPort(t *testing.T) {
 	cases := []struct {
@@ -20,6 +27,31 @@ func TestServeListensOn8000OrTheGivenPort(t *testing.T) {
 	for _, bad := range [][]string{{"--port"}, {"--port", "x"}, {"--port", "0"}, {"--port", "70000"}, {"other"}} {
 		if addr, err := serveAddr(bad); err == nil {
 			t.Errorf("%v: %q, want an error", bad, addr)
+		}
+	}
+}
+
+func TestBackupWritesTheDatabaseOfDatabaseURL(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DATABASE_URL", "sqlite:///"+filepath.Join(dir, "survey.db"))
+	conn, err := db.Open(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Setup(conn); err != nil {
+		t.Fatal(err)
+	}
+	conn.Close()
+	var out bytes.Buffer
+	if err := backup([]string{"-"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(out.Bytes(), []byte("SQLite format 3\x00")) {
+		t.Error("not an SQLite file")
+	}
+	for _, bad := range [][]string{nil, {"a", "b"}} {
+		if err := backup(bad, &out); err == nil {
+			t.Errorf("%v: no error", bad)
 		}
 	}
 }
