@@ -86,6 +86,7 @@
 - Produces: `auth.Viewer{User; Outside bool}`, `auth.Resolve(r *http.Request, db) (Viewer, error)` returning the contract errors (401 + `WWW-Authenticate`, 403 `csrf`, 403 `no_access`, 503 `hub_unavailable`) and setting `X-Hub-Renew`; `people.Refresh(ctx, db, login, force bool) (bool, error)`, `people.RefreshSoon(login)`, `people.WaitForRunning(d)`, `people.InBackground` (tests set false); `apitest.New(t) *World`.
 
 - [ ] **Step 1: failing tests:** ports of all 31 tests in `tests/test_hub_login.py` and 5 in `tests/test_outside_login.py`, same names in Go form (`test_a_new_persons_requests_at_the_same_moment` → `TestANewPersonsRequestsAtTheSameMoment`), same assertions (status, `detail`, headers, people rows).
+- [ ] **Step 1b: failing test** `TestCorsOnlyWhenConfigured`: without `CORS_ORIGINS` no CORS headers; with it, the listed origins allowed and `X-Hub-Renew` exposed (`main.py`).
 - [ ] **Step 2:** implement by reading `auth.py`, `hub_people.py`, `users_api.py`. Run → PASS. Commit `feat(go): hub login, people and the user routes`.
 
 ### Task 5: Error contract, limits, `/api/survey-schema`, OpenAPI parity
@@ -153,6 +154,10 @@
 - [ ] **Step 5:** commit `ci: Go backend in the browser tests, image and switch`; push; PR.
 
 ---
+
+## After this plan (not tasks: Andreas on the NAS, with the README steps)
+
+Measure Python, switch, measure Go, trial week; then a follow-up plan deletes the Python backend and moves migrations to Go (spec "Rollout" 2–3).
 
 ## Task dependencies
 
