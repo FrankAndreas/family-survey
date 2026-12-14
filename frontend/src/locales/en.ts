@@ -113,6 +113,7 @@ const en: typeof de = {
         gone: 'This survey no longer exists',
     },
     results: {
+        noSection: 'No section',
         roundHeading: 'Round {{round}}',
         progress: '{{submitted}} of {{total}} submitted',
         opened: 'started {{date}}',

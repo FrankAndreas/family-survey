@@ -73,4 +73,11 @@ describe('ItemListEditor with sections', () => {
         expect(screen.getByRole('button', { name: /Abschnitt 1 entfernen/ })).toBeDisabled();
         expect(screen.getByRole('button', { name: '+ Abschnitt' })).toBeDisabled();
     });
+    it('a moved item keeps its row: focus stays on its button', async () => {
+        const user = userEvent.setup();
+        render(<Harness items={[item('a', 'Hotel'), item('b', 'Camping'), item('c', 'Kochen')]} sections={[heading(2)]} />);
+        await user.click(screen.getByRole('button', { name: 'Punkt 1 nach unten' }));
+        expect(rows()).toEqual(['Camping', 'Hotel', `# ${SECTION_TITLE}`, 'Kochen']);
+        expect(document.activeElement).toHaveAccessibleName('Punkt 2 nach unten');
+    });
 });

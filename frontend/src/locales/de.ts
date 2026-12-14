@@ -111,6 +111,7 @@ const de = {
         gone: 'Diese Umfrage gibt es nicht mehr',
     },
     results: {
+        noSection: 'Ohne Abschnitt',
         roundHeading: 'Runde {{round}}',
         progress: '{{submitted}} von {{total}} abgeschickt',
         opened: 'gestartet am {{date}}',
