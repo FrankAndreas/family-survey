@@ -4,6 +4,7 @@ package apierr
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -97,6 +98,17 @@ func init() {
 }
 
 func newError(status int, msg string, errs ...error) huma.StatusError {
+	if status >= http.StatusInternalServerError {
+		// What a handler returned that isn't an answer of its own (uvicorn logs a traceback for these): the text of
+		// the errors only, never the request
+		attrs := []any{"status", status}
+		for _, err := range errs {
+			if err != nil {
+				attrs = append(attrs, "error", err.Error())
+			}
+		}
+		slog.Error(msg, attrs...)
+	}
 	// Huma answers a body that isn't JSON, or is missing, with 400; FastAPI with a 422 (and never with what was sent)
 	switch {
 	case status == http.StatusBadRequest && msg == "validation failed":
