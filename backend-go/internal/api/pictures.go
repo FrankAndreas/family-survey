@@ -189,7 +189,7 @@ func (s *server) store(ctx context.Context, data []byte, label string) (*picture
 	if err != nil {
 		return nil, err
 	}
-	processed, err := pictures.Process(data)
+	processed, err := pictures.Process(ctx, data)
 	if err != nil {
 		return nil, err
 	}

@@ -43,6 +43,7 @@ static int sp_webp(VipsImage *in, int quality, void **buf, size_t *len) {
 import "C"
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -91,13 +92,38 @@ func unreadable() error { return apierr.New(http.StatusUnprocessableEntity, "pic
 // Process is the picture as stored: upright by its orientation, at most limits.PictureEdge on the long side, WebP
 // without metadata, with a thumbnail. Animated pictures keep their first frame. Not a picture of the formats asked
 // for, a truncated one, or one far too large in pixels to open safely: unreadable (422).
-func Process(data []byte) (Processed, error) {
+//
+// One picture is processed at a time (the others wait their turn, or leave when their request is cancelled): its C
+// copy and its decode are outside GOMEMLIMIT, and a full decode can take some hundred MB.
+func Process(ctx context.Context, data []byte) (Processed, error) {
 	if len(data) > limits.MaxUploadBytes {
 		return Processed{}, apierr.New(http.StatusRequestEntityTooLarge, "picture_too_big", map[string]any{"max": limits.MaxUploadBytes})
 	}
 	if len(data) == 0 {
 		return Processed{}, unreadable()
 	}
+	if err := ctx.Err(); err != nil {
+		return Processed{}, err
+	}
+	select {
+	case slot <- struct{}{}:
+	case <-ctx.Done():
+		return Processed{}, ctx.Err()
+	}
+	defer func() { <-slot }()
+	if whileProcessing != nil {
+		whileProcessing()
+	}
+	return process(data)
+}
+
+// slot is held while a picture is processed.
+var slot = make(chan struct{}, 1)
+
+// whileProcessing: the tests' look inside the slot.
+var whileProcessing func()
+
+func process(data []byte) (Processed, error) {
 	// libvips reads the buffer while the images live: in C memory, not Go's
 	buf := C.CBytes(data)
 	defer C.free(buf)
