@@ -17,7 +17,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/webp"
@@ -88,7 +91,7 @@ func refusal(t *testing.T, err error, status int, detail any) {
 
 func processed(t *testing.T, data []byte) pictures.Processed {
 	t.Helper()
-	p, err := pictures.Process(data)
+	p, err := pictures.Process(context.Background(), data)
 	if err != nil {
 		t.Fatalf("Process: %v", err)
 	}
@@ -173,7 +176,7 @@ func TestTheSamePictureProcessesToTheSameHash(t *testing.T) {
 
 func unreadable(t *testing.T, data []byte) {
 	t.Helper()
-	_, err := pictures.Process(data)
+	_, err := pictures.Process(context.Background(), data)
 	refusal(t, err, 422, "picture_unreadable")
 }
 
@@ -232,7 +235,7 @@ func TestPictureWithDamagedExifIsStoredUpright(t *testing.T) {
 }
 
 func TestTooBigIsRefused(t *testing.T) {
-	_, err := pictures.Process(make([]byte, limits.MaxUploadBytes+1))
+	_, err := pictures.Process(context.Background(), make([]byte, limits.MaxUploadBytes+1))
 	refusal(t, err, 413, map[string]any{"code": "picture_too_big", "max": limits.MaxUploadBytes})
 }
 
@@ -355,5 +358,66 @@ func TestListingAsksTheDatabaseTheSameNumberOfTimesForManyPictures(t *testing.T)
 	}
 	if many := statements(); many != few {
 		t.Errorf("%d statements for 8 pictures, %d for 2", many, few)
+	}
+}
+
+// One picture is decoded at a time: its copies and decode (in C, outside GOMEMLIMIT) are what bounds an upload's
+// memory, and the NAS has little.
+func TestOnePictureIsProcessedAtATime(t *testing.T) {
+	var inside, most atomic.Int32
+	defer pictures.WhileProcessing(func() {
+		n := inside.Add(1)
+		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+		}
+		time.Sleep(5 * time.Millisecond)
+		inside.Add(-1)
+	})()
+	data := sample(t, "jpeg.jpg")
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			if _, err := pictures.Process(context.Background(), data); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if most.Load() != 1 {
+		t.Fatalf("%d pictures processed at once", most.Load())
+	}
+}
+
+// A request that gives up while waiting for the slot leaves the queue at once.
+func TestACancelledWaiterLeavesTheQueue(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	defer pictures.WhileProcessing(func() {
+		entered <- struct{}{}
+		<-release
+	})()
+	data := sample(t, "jpeg.jpg")
+	done := make(chan error, 1)
+	go func() {
+		_, err := pictures.Process(context.Background(), data)
+		done <- err
+	}()
+	<-entered
+	ctx, cancel := context.WithCancel(context.Background())
+	waited := make(chan error, 1)
+	go func() {
+		_, err := pictures.Process(ctx, data)
+		waited <- err
+	}()
+	cancel()
+	select {
+	case err := <-waited:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("the cancelled waiter: %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the cancelled waiter still waits")
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

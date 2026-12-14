@@ -421,6 +421,22 @@ func TestALabelTooLongWhileOpen(t *testing.T) {
 	refusal(t, editRound(w, sid, map[string]any{"labels": body}), 400, "label_too_long")
 }
 
+// An edit wrong in several ways answers the first that Python checks: title, then question, then labels
+// (surveys.edit_open_round).
+func TestAnOpenPictureRoundIsCheckedInPythonsOrder(t *testing.T) {
+	w := apitest.NewFamily(t)
+	p := w.Pictures(2)
+	sid := w.CreatePictures(apitest.PictureSurvey{Pairs: pairs(p)})
+	longTitle := strings.Repeat("t", limits.MaxTitle+1)
+	longQuestion := strings.Repeat("q", limits.MaxQuestion+1)
+	longLabels := labelsBody(w.Items(admin, sid), map[int][2]string{0: {strings.Repeat("x", limits.MaxLabel+1), ""}})
+	refusal(t, editRound(w, sid, map[string]any{"title": longTitle, "question": longQuestion, "labels": longLabels}),
+		400, "title_too_long")
+	refusal(t, editRound(w, sid, map[string]any{"title": "", "question": longQuestion}), 400, "title_empty")
+	refusal(t, editRound(w, sid, map[string]any{"question": longQuestion, "labels": longLabels}), 400, "question_too_long")
+	refusal(t, editRound(w, sid, map[string]any{"question": " ", "labels": longLabels}), 400, "question_empty")
+}
+
 // Send again: a pair's identity
 
 func itemIDsOf(items []map[string]any) []any {
