@@ -102,6 +102,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	s.registerUsers()
 	s.registerSurveySchema()
 	s.registerSurveys()
+	s.registerPictures()
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }

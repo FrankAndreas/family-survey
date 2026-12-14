@@ -504,17 +504,20 @@ func (s *server) registerSurveys() {
 		OperationID: "delete", Method: http.MethodDelete, Path: "/api/surveys/{survey_id}", Tags: tags, Summary: "Delete",
 		Description:   "pictures=delete: also the survey's pictures that no other survey uses; without it they all stay.",
 		DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, in *struct {
-		SurveyID string `path:"survey_id"`
-		Pictures string `query:"pictures" enum:"delete"`
-	}) (*struct{}, error) {
+		// Read as FastAPI reads it (literalQuery), not by Huma
+		Parameters: []*huma.Param{queryParam("pictures", &huma.Schema{Type: "string", Enum: []any{"delete"}, Nullable: true}, "")},
+	}, func(ctx context.Context, in *surveyPath) (*struct{}, error) {
+		withPictures, err := literalQuery(request(ctx), "pictures", "delete")
+		if err != nil {
+			return nil, err
+		}
 		viewer := auth.ViewerFrom(ctx)
 		return nil, s.inTx(ctx, func(d *surveys.DB) error {
 			sv, err := visibility.LoadAsAuthor(ctx, d, in.SurveyID, viewer)
 			if err != nil {
 				return err
 			}
-			return surveys.Delete(ctx, d, sv, in.Pictures == "delete")
+			return surveys.Delete(ctx, d, sv, withPictures)
 		})
 	})
 

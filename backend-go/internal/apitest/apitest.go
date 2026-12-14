@@ -8,10 +8,15 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -405,4 +410,117 @@ func (w *World) Home(who string) map[string]any {
 		w.t.Fatalf("home of %s: %d %s", who, r.Status, r.Body)
 	}
 	return r.JSON()
+}
+
+// JPEG is a generated picture (picture_samples.jpeg): a single colour, size × height pixels. A different colour is a
+// different picture.
+func JPEG(width, height int, c color.RGBA) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := range height {
+		for x := range width {
+			img.SetRGBA(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, nil); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
+}
+
+// Upload is POST /api/pictures as `who`: the file under the name, and the form's other fields.
+func (w *World) Upload(who, name string, data []byte, fields map[string]string) *Response {
+	w.t.Helper()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	for k, v := range fields {
+		if err := form.WriteField(k, v); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	part, err := form.CreatePart(textproto.MIMEHeader{
+		"Content-Disposition": {`form-data; name="file"; filename="` + name + `"`},
+		"Content-Type":        {"image/jpeg"},
+	})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := part.Write(data); err != nil {
+		w.t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		w.t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/pictures", &body)
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	for k, v := range Bearer(fakehub.Token(who)) {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	w.Handler.ServeHTTP(rec, req)
+	return &Response{t: w.t, Status: rec.Code, Header: rec.Header(), Body: rec.Body.Bytes()}
+}
+
+// Picture is a generated picture in `who`'s collection (api_setup.World.picture): its id. A different colour is a
+// different picture.
+func (w *World) Picture(who string, c color.RGBA) string {
+	w.t.Helper()
+	r := w.Upload(who, "bild.jpg", JPEG(300, 200, c), nil)
+	if r.Status != http.StatusCreated {
+		w.t.Fatalf("picture of %s: %d %s", who, r.Status, r.Body)
+	}
+	return r.JSON()["id"].(string)
+}
+
+// Red is picture_samples.jpeg's default colour.
+var Red = color.RGBA{200, 60, 40, 255}
+
+// Pictures are n different pictures in Admin's collection (api_setup.World.pictures).
+func (w *World) Pictures(n int) []string {
+	w.t.Helper()
+	out := []string{}
+	for i := range n {
+		out = append(out, w.Picture(Admin, color.RGBA{uint8((10 + 37*i) % 256), uint8((200 - 15*i + 256*2) % 256), uint8((7 * i) % 256), 255}))
+	}
+	return out
+}
+
+// Pair is a pair as the API takes it (api_setup.pair_body): the two pictures, labels optional (label_a, label_b).
+func Pair(a, b string, labels ...string) map[string]any {
+	labels = append(labels, "", "")
+	return map[string]any{"picture_a": a, "picture_b": b, "label_a": labels[0], "label_b": labels[1]}
+}
+
+// PictureSurvey is what CreatePictures sends; the zero value is api_setup.World.create_pictures's defaults (Admin asks
+// Lena "Welches gefällt dir besser?" in "Ferien").
+type PictureSurvey struct {
+	Pairs        []map[string]any
+	Participants []string
+	Question     string
+	Title        string
+}
+
+// CreatePictures makes a picture survey through the API (api_setup.World.create_pictures) and returns its id.
+func (w *World) CreatePictures(s PictureSurvey) string {
+	w.t.Helper()
+	if s.Participants == nil {
+		s.Participants = []string{"Lena"}
+	}
+	if s.Question == "" {
+		s.Question = "Welches gefällt dir besser?"
+	}
+	if s.Title == "" {
+		s.Title = "Ferien"
+	}
+	people := []int64{}
+	for _, name := range s.Participants {
+		people = append(people, w.ID[name])
+	}
+	r := w.Call(Admin, http.MethodPost, "/api/surveys", map[string]any{
+		"title": s.Title, "kind": "pictures", "question": s.Question, "pairs": s.Pairs, "participants": people,
+	})
+	if r.Status != http.StatusCreated {
+		w.t.Fatalf("create pictures: %d %s", r.Status, r.Body)
+	}
+	return r.JSON()["id"].(string)
 }

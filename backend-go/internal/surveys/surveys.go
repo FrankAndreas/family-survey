@@ -1,6 +1,5 @@
-// Package surveys holds the survey rules (port of backend/app/surveys.py): rounds, answers, rewording, send again.
-// Who may see what is decided by the caller (package visibility). Picture surveys join in
-// later: the functions keep surveys.py's shape so their branches fit in where Python has them.
+// Package surveys holds the survey rules (port of backend/app/surveys.py): rounds, answers, rewording, send again,
+// picture pairs. Who may see what is decided by the caller (package visibility).
 package surveys
 
 import (
@@ -10,18 +9,14 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
-
-	"golang.org/x/text/cases"
 
 	"github.com/frankandreas/family-survey/backend-go/internal/apierr"
 	"github.com/frankandreas/family-survey/backend-go/internal/db"
 	"github.com/frankandreas/family-survey/backend-go/internal/db/q"
 	"github.com/frankandreas/family-survey/backend-go/internal/ids"
 	"github.com/frankandreas/family-survey/backend-go/internal/limits"
+	"github.com/frankandreas/family-survey/backend-go/internal/pytext"
 )
 
 // SurveyKind is how a survey is answered (stored by value).
@@ -46,9 +41,6 @@ const (
 
 // values are the answers each kind of survey takes.
 var values = map[SurveyKind][]AnswerValue{YesNo: {Yes, Maybe, No}, Pictures: {A, B}}
-
-// errPicturesLater: the picture survey rules are not ported yet.
-var errPicturesLater = errors.New("surveys: picture surveys are not supported yet")
 
 // The refusals, as errors.py names them: the status is only how an API request answers.
 
@@ -93,20 +85,13 @@ type Options struct {
 	Sections []Section
 }
 
-// pyStrip is Python's str.strip(): Go's unicode.IsSpace lacks the separators U+001C..U+001F that Python strips.
-func pyStrip(s string) string {
-	return strings.TrimFunc(s, func(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f })
-}
-
-var fold = cases.Fold()
-
 // cleanTitle trims and checks a title (_clean's title part). Limits count code points, as the frontend does.
 func cleanTitle(title string) (string, error) {
-	title = pyStrip(title)
+	title = pytext.Strip(title)
 	if title == "" {
 		return "", refused("title_empty", nil)
 	}
-	if utf8.RuneCountInString(title) > limits.MaxTitle {
+	if pytext.Len(title) > limits.MaxTitle {
 		return "", refused("title_too_long", limit(limits.MaxTitle))
 	}
 	return title, nil
@@ -116,7 +101,7 @@ func cleanTitle(title string) (string, error) {
 func foldedSet(texts []string) map[string]bool {
 	seen := map[string]bool{}
 	for _, t := range texts {
-		seen[fold.String(t)] = true
+		seen[pytext.Casefold(t)] = true
 	}
 	return seen
 }
@@ -125,7 +110,7 @@ func foldedSet(texts []string) map[string]bool {
 func cleanTexts(texts []string) ([]string, error) {
 	out := make([]string, 0, len(texts))
 	for _, t := range texts {
-		out = append(out, pyStrip(t))
+		out = append(out, pytext.Strip(t))
 	}
 	if len(out) == 0 {
 		return nil, refused("items_missing", nil)
@@ -137,7 +122,7 @@ func cleanTexts(texts []string) ([]string, error) {
 		if t == "" {
 			return nil, refused("item_empty", nil)
 		}
-		if utf8.RuneCountInString(t) > limits.MaxItem {
+		if pytext.Len(t) > limits.MaxItem {
 			return nil, refused("item_too_long", limit(limits.MaxItem))
 		}
 	}
@@ -232,18 +217,60 @@ func (d *DB) addParticipants(ctx context.Context, roundID int64, users []q.User)
 	return nil
 }
 
-// checkedContent is what a survey must have to be sent (create, and sending a draft), cleaned: title and items.
-func checkedContent(kind SurveyKind, title string, items []string, question *string, pairs []Pair) (string, []string, error) {
-	if err := onlyOwnKind(kind, len(items) > 0, question, len(pairs) > 0); err != nil {
-		return "", nil, err
-	}
-	if kind == Pictures {
-		return "", nil, errPicturesLater
-	}
-	return clean(title, items)
+// content is a survey's cleaned content: items for a yes/no survey, question and pairs for a picture survey.
+type content struct {
+	title    string
+	items    []string
+	question *string
+	pairs    []Pair
 }
 
-// Create makes a survey and opens round 1 for the participants (create_survey): items for a yes/no survey.
+// size is how many entries (or pairs) the content has.
+func (c content) size() int { return max(len(c.items), len(c.pairs)) }
+
+// checkedContent is what a survey must have to be sent (create, and sending a draft), cleaned (_checked_content).
+func checkedContent(ctx context.Context, d *DB, author q.User, kind SurveyKind, title string, items []string, question *string, pairs []Pair) (content, error) {
+	if err := onlyOwnKind(kind, len(items) > 0, question, len(pairs) > 0); err != nil {
+		return content{}, err
+	}
+	if kind == Pictures {
+		title, err := cleanTitle(title)
+		if err != nil {
+			return content{}, err
+		}
+		asked, pairs, err := cleanPairs(ctx, d, author, question, pairs)
+		return content{title: title, question: &asked, pairs: pairs}, err
+	}
+	title, items, err := clean(title, items)
+	return content{title: title, items: items}, err
+}
+
+// addContent writes the content as the round's entries (or pairs), each a new item of the survey.
+func (d *DB) addContent(ctx context.Context, surveyID string, roundID int64, c content) error {
+	for position, text := range c.items {
+		itemID, err := d.newItem(ctx, surveyID)
+		if err != nil {
+			return err
+		}
+		if err := d.addEntry(ctx, roundID, itemID, position, text); err != nil {
+			return err
+		}
+	}
+	for position, p := range c.pairs {
+		itemID, err := d.newItem(ctx, surveyID)
+		if err != nil {
+			return err
+		}
+		if err := d.addPair(ctx, roundID, itemID, position, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Create makes a survey and opens round 1 for the participants (create_survey): items for a yes/no survey, question
+// and pairs (Options) for a picture survey; the other kind's are refused. Sections: headings over whichever of them
+// the survey has.
 func Create(ctx context.Context, d *DB, author q.User, title string, items []string, participantIDs []int64, opts Options) (*Survey, error) {
 	kind := opts.Kind
 	if kind == "" {
@@ -252,11 +279,11 @@ func Create(ctx context.Context, d *DB, author q.User, title string, items []str
 	if items == nil {
 		items = []string{}
 	}
-	title, items, err := checkedContent(kind, title, items, opts.Question, opts.Pairs)
+	c, err := checkedContent(ctx, d, author, kind, title, items, opts.Question, opts.Pairs)
 	if err != nil {
 		return nil, err
 	}
-	sections, err := cleanSections(opts.Sections, len(items), true)
+	sections, err := cleanSections(opts.Sections, c.size(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +294,7 @@ func Create(ctx context.Context, d *DB, author q.User, title string, items []str
 	now := d.utcnow()
 	id := ids.New()
 	if err := d.InsertSurvey(ctx, q.InsertSurveyParams{
-		ID: id, AuthorID: author.ID, Title: title, Kind: string(kind), CreatedAt: now,
+		ID: id, AuthorID: author.ID, Title: c.title, Kind: string(kind), Question: someString(c.question), CreatedAt: now,
 	}); err != nil {
 		return nil, err
 	}
@@ -275,14 +302,8 @@ func Create(ctx context.Context, d *DB, author q.User, title string, items []str
 	if err != nil {
 		return nil, err
 	}
-	for position, text := range items {
-		itemID, err := d.newItem(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if err := d.addEntry(ctx, roundID, itemID, position, text); err != nil {
-			return nil, err
-		}
+	if err := d.addContent(ctx, id, roundID, c); err != nil {
+		return nil, err
 	}
 	if err := addSections(ctx, d, roundID, sections); err != nil {
 		return nil, err
@@ -306,7 +327,8 @@ type Edit struct {
 	Sections []SectionTitle
 }
 
-// EditOpenRound changes the open round: title, wording (those who answered are asked to check), participants.
+// EditOpenRound changes the open round: title, wording (those who answered are asked to check), a picture survey's
+// question and labels, section titles, participants (edit_open_round).
 func EditOpenRound(ctx context.Context, d *DB, s *Survey, e Edit) (*Round, error) {
 	rnd, err := openRound(ctx, d, s)
 	if err != nil {
@@ -320,11 +342,14 @@ func EditOpenRound(ctx context.Context, d *DB, s *Survey, e Edit) (*Round, error
 		}
 	}
 	isPictures := SurveyKind(s.Kind) == Pictures
-	if isPictures {
-		return nil, errPicturesLater
+	if isPictures && e.Items != nil {
+		// A pair's text is made from its labels; its pictures stay as they are until the next round
+		return nil, conflict("pictures_fixed_while_open")
 	}
-	if err := onlyOwnKind(SurveyKind(s.Kind), false, e.Question, len(e.Labels) > 0); err != nil {
-		return nil, err
+	if !isPictures {
+		if err := onlyOwnKind(SurveyKind(s.Kind), false, e.Question, len(e.Labels) > 0); err != nil {
+			return nil, err
+		}
 	}
 	var title string
 	if e.Title != nil {
@@ -342,6 +367,18 @@ func EditOpenRound(ctx context.Context, d *DB, s *Survey, e Edit) (*Round, error
 			return nil, err
 		}
 	}
+	var question string
+	if isPictures && e.Question != nil {
+		if question, err = cleanQuestion(*e.Question); err != nil {
+			return nil, err
+		}
+	}
+	var labels map[int64][2]string
+	if isPictures && e.Labels != nil {
+		if labels, err = checkedLabels(rnd, e.Labels); err != nil {
+			return nil, err
+		}
+	}
 	if e.Title != nil {
 		if err := d.SetSurveyTitle(ctx, q.SetSurveyTitleParams{Title: title, ID: s.ID}); err != nil {
 			return nil, err
@@ -352,6 +389,15 @@ func EditOpenRound(ctx context.Context, d *DB, s *Survey, e Edit) (*Round, error
 		if err := d.RenameSection(ctx, q.RenameSectionParams{Title: t.Title, RoundID: rnd.ID, Position: t.Position}); err != nil {
 			return nil, err
 		}
+	}
+	if isPictures && e.Question != nil {
+		// Not a rewording: the question's wording rarely changes what people pick
+		if err := d.SetSurveyQuestion(ctx, q.SetSurveyQuestionParams{Question: someString(&question), ID: s.ID}); err != nil {
+			return nil, err
+		}
+	}
+	if err := relabel(ctx, d, rnd, labels); err != nil {
+		return nil, err
 	}
 	if e.Items != nil {
 		// Answers hang on the entries: which ones are asked can only change with the next round
@@ -454,8 +500,10 @@ func Close(ctx context.Context, d *DB, s *Survey) (*Round, error) {
 	return currentRound(ctx, d, s.ID)
 }
 
-// SendAgain opens the next round after a closed one (send_again): items for a yes/no survey. An entry with an item
-// id continues that entry (its row in the comparison); one without starts a new entry.
+// SendAgain opens the next round after a closed one (send_again): items for a yes/no survey, question and pairs
+// (Options) for a picture survey, sections: headings over them. An entry with an item id continues that entry (its
+// row in the comparison); one without starts a new entry. A pair keeps its item only while its two pictures stay the
+// same, A and B in place; otherwise it starts a new one.
 func SendAgain(ctx context.Context, d *DB, s *Survey, title string, items []ItemText, participantIDs []int64, opts Options) (*Round, error) {
 	last := s.CurrentRound()
 	if s.IsDraft() {
@@ -465,21 +513,36 @@ func SendAgain(ctx context.Context, d *DB, s *Survey, title string, items []Item
 		return nil, conflict("round_open")
 	}
 	kind := SurveyKind(s.Kind)
+	isPictures := kind == Pictures
 	if err := onlyOwnKind(kind, len(items) > 0, opts.Question, len(opts.Pairs) > 0); err != nil {
 		return nil, err
 	}
-	if kind == Pictures {
-		return nil, errPicturesLater
+	var texts []string
+	var question string
+	var pairs []Pair
+	var entries []*int64
+	var err error
+	if isPictures {
+		if title, err = cleanTitle(title); err != nil {
+			return nil, err
+		}
+		if question, pairs, err = cleanPairs(ctx, d, s.Author, opts.Question, opts.Pairs); err != nil {
+			return nil, err
+		}
+		for _, p := range pairs {
+			entries = append(entries, p.ItemID)
+		}
+	} else {
+		given := make([]string, 0, len(items))
+		for _, i := range items {
+			given = append(given, i.Text)
+			entries = append(entries, i.ItemID)
+		}
+		if title, texts, err = clean(title, given); err != nil {
+			return nil, err
+		}
 	}
-	given := make([]string, 0, len(items))
-	for _, i := range items {
-		given = append(given, i.Text)
-	}
-	title, texts, err := clean(title, given)
-	if err != nil {
-		return nil, err
-	}
-	sections, err := cleanSections(opts.Sections, len(items), true)
+	sections, err := cleanSections(opts.Sections, len(entries), true)
 	if err != nil {
 		return nil, err
 	}
@@ -495,12 +558,12 @@ func SendAgain(ctx context.Context, d *DB, s *Survey, title string, items []Item
 		return nil, err
 	}
 	var kept []int64
-	for _, i := range items {
-		if i.ItemID != nil {
-			if !slices.Contains(known, *i.ItemID) {
+	for _, id := range entries {
+		if id != nil {
+			if !slices.Contains(known, *id) {
 				return nil, refused("unknown_item", nil)
 			}
-			kept = append(kept, *i.ItemID)
+			kept = append(kept, *id)
 		}
 	}
 	if len(slices.Compact(slices.Sorted(slices.Values(kept)))) != len(kept) {
@@ -509,18 +572,34 @@ func SendAgain(ctx context.Context, d *DB, s *Survey, title string, items []Item
 	if err := d.SetSurveyTitle(ctx, q.SetSurveyTitleParams{Title: title, ID: s.ID}); err != nil {
 		return nil, err
 	}
+	var before map[int64][2]sql.NullString
+	if isPictures {
+		if err := d.SetSurveyQuestion(ctx, q.SetSurveyQuestionParams{Question: someString(&question), ID: s.ID}); err != nil {
+			return nil, err
+		}
+		before = lastPictures(s)
+	}
 	roundID, err := d.InsertRound(ctx, q.InsertRoundParams{SurveyID: s.ID, Number: last.Number + 1, OpenedAt: nullTime(d.utcnow())})
 	if err != nil {
 		return nil, err
 	}
-	for position, i := range items {
+	for position, id := range entries {
+		if isPictures && id != nil && !samePictures(before[*id], pairs[position]) {
+			// Another picture (or A and B swapped): a new pair, so each row always compares the same two pictures
+			id = nil
+		}
 		var itemID int64
-		if i.ItemID != nil {
-			itemID = *i.ItemID
+		if id != nil {
+			itemID = *id
 		} else if itemID, err = d.newItem(ctx, s.ID); err != nil {
 			return nil, err
 		}
-		if err := d.addEntry(ctx, roundID, itemID, position, texts[position]); err != nil {
+		if isPictures {
+			err = d.addPair(ctx, roundID, itemID, position, pairs[position])
+		} else {
+			err = d.addEntry(ctx, roundID, itemID, position, texts[position])
+		}
+		if err != nil {
 			return nil, err
 		}
 	}

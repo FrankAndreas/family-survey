@@ -133,3 +133,13 @@ JOIN round_participants rp ON rp.round_id = r.id
 WHERE (ri.picture_a_id = sqlc.arg(picture_id) OR ri.picture_b_id = sqlc.arg(picture_id))
   AND r.closed_at IS NULL AND rp.user_id = sqlc.arg(user_id)
 LIMIT 1;
+
+-- name: PictureOwner :one
+SELECT owner_id FROM pictures WHERE id = ?;
+
+-- name: SetSurveyQuestion :exec
+UPDATE surveys SET question = ? WHERE id = ?;
+
+-- name: RelabelRoundItem :exec
+UPDATE round_items SET text = ?, previous_text = ?, changed_at = ?, label_a = ?, label_b = ?
+WHERE round_id = ? AND item_id = ?;

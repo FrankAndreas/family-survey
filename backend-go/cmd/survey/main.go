@@ -14,6 +14,7 @@ import (
 	"github.com/frankandreas/family-survey/backend-go/internal/api"
 	"github.com/frankandreas/family-survey/backend-go/internal/db"
 	"github.com/frankandreas/family-survey/backend-go/internal/hub"
+	"github.com/frankandreas/family-survey/backend-go/internal/pictures"
 )
 
 const addr = ":8000"
@@ -41,6 +42,9 @@ func main() {
 }
 
 func serve() error {
+	if err := pictures.Start(); err != nil {
+		return err
+	}
 	// As the Python backend's database.py: unset means the default, an empty value is taken as it is
 	url, ok := os.LookupEnv("DATABASE_URL")
 	if !ok {

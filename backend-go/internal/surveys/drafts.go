@@ -2,11 +2,11 @@ package surveys
 
 import (
 	"context"
-	"unicode/utf8"
 
 	"github.com/frankandreas/family-survey/backend-go/internal/db/q"
 	"github.com/frankandreas/family-survey/backend-go/internal/ids"
 	"github.com/frankandreas/family-survey/backend-go/internal/limits"
+	"github.com/frankandreas/family-survey/backend-go/internal/pytext"
 )
 
 // A draft is a survey saved unfinished: round 1 without an opening date and without participants. Only its author
@@ -37,37 +37,46 @@ func stillDraft(ctx context.Context, d *DB, rnd *Round) error {
 	return nil
 }
 
-// draftContent is a draft's content, cleaned (_draft_content): only the limits apply, what is missing is checked when
-// sending. Blank entries are the form's empty rows: dropped.
-func draftContent(kind SurveyKind, title string, items []string, question *string, pairs []Pair) (string, []string, error) {
+// draftContent is a draft's content, cleaned (_draft_content): only the limits apply (and pictures must be the
+// author's own), what is missing is checked when sending. Blank entries and pairs without any picture are the form's
+// empty rows: dropped. A picture draft's question is "" rather than none, as Python stores it.
+func draftContent(ctx context.Context, d *DB, author q.User, kind SurveyKind, title string, items []string, question *string, pairs []Pair) (content, error) {
 	if err := onlyOwnKind(kind, len(items) > 0, question, len(pairs) > 0); err != nil {
-		return "", nil, err
+		return content{}, err
 	}
-	title = pyStrip(title)
-	if utf8.RuneCountInString(title) > limits.MaxTitle {
-		return "", nil, refused("title_too_long", limit(limits.MaxTitle))
+	title = pytext.Strip(title)
+	if pytext.Len(title) > limits.MaxTitle {
+		return content{}, refused("title_too_long", limit(limits.MaxTitle))
 	}
 	if kind == Pictures {
-		return "", nil, errPicturesLater
+		asked := ""
+		if question != nil {
+			asked = pytext.Strip(*question)
+		}
+		if pytext.Len(asked) > limits.MaxQuestion {
+			return content{}, refused("question_too_long", limit(limits.MaxQuestion))
+		}
+		pairs, err := draftPairs(ctx, d, author, pairs)
+		return content{title: title, question: &asked, pairs: pairs}, err
 	}
 	texts := []string{}
 	for _, t := range items {
-		if t = pyStrip(t); t != "" {
+		if t = pytext.Strip(t); t != "" {
 			texts = append(texts, t)
 		}
 	}
 	if len(texts) > limits.MaxItems {
-		return "", nil, refused("too_many_items", limit(limits.MaxItems))
+		return content{}, refused("too_many_items", limit(limits.MaxItems))
 	}
 	for _, t := range texts {
-		if utf8.RuneCountInString(t) > limits.MaxItem {
-			return "", nil, refused("item_too_long", limit(limits.MaxItem))
+		if pytext.Len(t) > limits.MaxItem {
+			return content{}, refused("item_too_long", limit(limits.MaxItem))
 		}
 	}
 	if len(foldedSet(texts)) != len(texts) {
-		return "", nil, refused("items_duplicate", nil)
+		return content{}, refused("items_duplicate", nil)
 	}
-	return title, texts, nil
+	return content{title: title, items: texts}, nil
 }
 
 // SaveDraft makes a new draft (s nil), or replaces the draft's whole content: its kind may change too (save_draft). A
@@ -87,18 +96,18 @@ func SaveDraft(ctx context.Context, d *DB, author q.User, s *Survey, in DraftCon
 		}
 	} else {
 		for _, t := range in.Items {
-			kept = append(kept, pyStrip(t) != "")
+			kept = append(kept, pytext.Strip(t) != "")
 		}
 	}
 	sections, err := keptStarts(in.Sections, kept)
 	if err != nil {
 		return nil, err
 	}
-	title, items, err := draftContent(kind, in.Title, in.Items, in.Question, in.Pairs)
+	c, err := draftContent(ctx, d, author, kind, in.Title, in.Items, in.Question, in.Pairs)
 	if err != nil {
 		return nil, err
 	}
-	if sections, err = cleanSections(sections, len(items), false); err != nil {
+	if sections, err = cleanSections(sections, c.size(), false); err != nil {
 		return nil, err
 	}
 	var id string
@@ -106,7 +115,8 @@ func SaveDraft(ctx context.Context, d *DB, author q.User, s *Survey, in DraftCon
 	if s == nil {
 		id = ids.New()
 		if err := d.InsertSurvey(ctx, q.InsertSurveyParams{
-			ID: id, AuthorID: author.ID, Title: title, Kind: string(kind), CreatedAt: d.utcnow(),
+			ID: id, AuthorID: author.ID, Title: c.title, Kind: string(kind), Question: someString(c.question),
+			CreatedAt: d.utcnow(),
 		}); err != nil {
 			return nil, err
 		}
@@ -118,7 +128,9 @@ func SaveDraft(ctx context.Context, d *DB, author q.User, s *Survey, in DraftCon
 		if err := stillDraft(ctx, d, s.Rounds[0]); err != nil {
 			return nil, err
 		}
-		if err := d.SetSurveyDraft(ctx, q.SetSurveyDraftParams{Title: title, Kind: string(kind), ID: id}); err != nil {
+		if err := d.SetSurveyDraft(ctx, q.SetSurveyDraftParams{
+			Title: c.title, Kind: string(kind), Question: someString(c.question), ID: id,
+		}); err != nil {
 			return nil, err
 		}
 		// No answers can hang on a draft's entries: they start afresh. The sections go too: the new ones reuse their
@@ -133,14 +145,8 @@ func SaveDraft(ctx context.Context, d *DB, author q.User, s *Survey, in DraftCon
 			return nil, err
 		}
 	}
-	for position, text := range items {
-		itemID, err := d.newItem(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if err := d.addEntry(ctx, roundID, itemID, position, text); err != nil {
-			return nil, err
-		}
+	if err := d.addContent(ctx, id, roundID, c); err != nil {
+		return nil, err
 	}
 	if err := addSections(ctx, d, roundID, sections); err != nil {
 		return nil, err
@@ -156,15 +162,19 @@ func SendDraft(ctx context.Context, d *DB, s *Survey, participantIDs []int64) (*
 	}
 	rnd := s.Rounds[0]
 	kind := SurveyKind(s.Kind)
-	entries := make([]string, 0, len(rnd.Items))
-	for _, ri := range rnd.Items {
-		entries = append(entries, ri.Text)
-	}
+	var entries []string
 	var question *string
-	if s.Question.Valid {
-		question = &s.Question.String
+	var pairs []Pair
+	if kind == Pictures {
+		question, pairs = nullable(s.Question), storedPairs(rnd)
+	} else {
+		// A yes/no survey has no question: one left in its row is none sent along
+		entries = []string{}
+		for _, ri := range rnd.Items {
+			entries = append(entries, ri.Text)
+		}
 	}
-	title, items, err := checkedContent(kind, s.Title, entries, question, nil)
+	c, err := checkedContent(ctx, d, s.Author, kind, s.Title, entries, question, pairs)
 	if err != nil {
 		return nil, err
 	}
@@ -183,11 +193,13 @@ func SendDraft(ctx context.Context, d *DB, s *Survey, participantIDs []int64) (*
 	if opened != 1 {
 		return nil, conflict("already_sent")
 	}
-	if err := d.SetSurveySent(ctx, q.SetSurveySentParams{Title: title, Question: s.Question, CreatedAt: now, ID: s.ID}); err != nil {
+	if err := d.SetSurveySent(ctx, q.SetSurveySentParams{
+		Title: c.title, Question: someString(c.question), CreatedAt: now, ID: s.ID,
+	}); err != nil {
 		return nil, err
 	}
-	for n, ri := range rnd.Items {
-		if err := d.SetRoundItemText(ctx, q.SetRoundItemTextParams{Text: items[n], RoundID: rnd.ID, ItemID: ri.ItemID}); err != nil {
+	for n, text := range c.items {
+		if err := d.SetRoundItemText(ctx, q.SetRoundItemTextParams{Text: text, RoundID: rnd.ID, ItemID: rnd.Items[n].ItemID}); err != nil {
 			return nil, err
 		}
 	}
@@ -198,4 +210,4 @@ func SendDraft(ctx context.Context, d *DB, s *Survey, participantIDs []int64) (*
 }
 
 // blank: no picture given, or one that is only white space.
-func blank(id *string) bool { return id == nil || pyStrip(*id) == "" }
+func blank(id *string) bool { return id == nil || pytext.Strip(*id) == "" }

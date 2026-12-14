@@ -466,6 +466,17 @@ func (q *Queries) PictureByID(ctx context.Context, id string) (Picture, error) {
 	return i, err
 }
 
+const pictureOwner = `-- name: PictureOwner :one
+SELECT owner_id FROM pictures WHERE id = ?
+`
+
+func (q *Queries) PictureOwner(ctx context.Context, id string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, pictureOwner, id)
+	var owner_id int64
+	err := row.Scan(&owner_id)
+	return owner_id, err
+}
+
 const pictureUses = `-- name: PictureUses :one
 SELECT count(DISTINCT r.survey_id) FROM round_items ri JOIN rounds r ON r.id = ri.round_id
 WHERE ri.picture_a_id = ?1 OR ri.picture_b_id = ?1
@@ -543,6 +554,34 @@ func (q *Queries) PicturesOfSurvey(ctx context.Context, surveyID string) ([]Pict
 		return nil, err
 	}
 	return items, nil
+}
+
+const relabelRoundItem = `-- name: RelabelRoundItem :exec
+UPDATE round_items SET text = ?, previous_text = ?, changed_at = ?, label_a = ?, label_b = ?
+WHERE round_id = ? AND item_id = ?
+`
+
+type RelabelRoundItemParams struct {
+	Text         string
+	PreviousText sql.NullString
+	ChangedAt    db.NullTime
+	LabelA       sql.NullString
+	LabelB       sql.NullString
+	RoundID      int64
+	ItemID       int64
+}
+
+func (q *Queries) RelabelRoundItem(ctx context.Context, arg RelabelRoundItemParams) error {
+	_, err := q.db.ExecContext(ctx, relabelRoundItem,
+		arg.Text,
+		arg.PreviousText,
+		arg.ChangedAt,
+		arg.LabelA,
+		arg.LabelB,
+		arg.RoundID,
+		arg.ItemID,
+	)
+	return err
 }
 
 const renameSection = `-- name: RenameSection :exec
@@ -735,6 +774,20 @@ func (q *Queries) SetSurveyDraft(ctx context.Context, arg SetSurveyDraftParams) 
 		arg.Question,
 		arg.ID,
 	)
+	return err
+}
+
+const setSurveyQuestion = `-- name: SetSurveyQuestion :exec
+UPDATE surveys SET question = ? WHERE id = ?
+`
+
+type SetSurveyQuestionParams struct {
+	Question sql.NullString
+	ID       string
+}
+
+func (q *Queries) SetSurveyQuestion(ctx context.Context, arg SetSurveyQuestionParams) error {
+	_, err := q.db.ExecContext(ctx, setSurveyQuestion, arg.Question, arg.ID)
 	return err
 }
 

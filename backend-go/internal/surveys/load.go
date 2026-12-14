@@ -38,6 +38,9 @@ func (d *DB) Rollback() error { return d.tx.Rollback() }
 // utcnow is the current moment as the database holds it: naive UTC, to the microsecond (timeutil.utcnow).
 func (d *DB) utcnow() db.Time { return db.Time{Time: d.now().UTC().Truncate(time.Microsecond)} }
 
+// UTCNow is the transaction's clock for rules outside this package (the picture collection's).
+func (d *DB) UTCNow() db.Time { return d.utcnow() }
+
 func nullTime(t db.Time) db.NullTime { return db.NullTime{V: t, Valid: true} }
 
 // Survey is a survey with everything a rule or a view reads: its rounds (by number) and the people they name.
