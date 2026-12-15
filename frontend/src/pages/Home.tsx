@@ -17,18 +17,14 @@ export function HomeLists({ home }: { home: HomeOut }) {
         return (
             <div className={`${CARD} text-center`}>
                 <p className="text-lg font-semibold">{t('home.emptyTitle')}</p>
-                <p className="mb-4 text-muted">{t('home.empty')}</p>
-                <div className="flex flex-wrap justify-center gap-2">
-                    <Link to="/new" className={BUTTON}>
-                        {t('home.newSurvey')}
-                    </Link>
-                    <Link to="/pictures" className={BUTTON_SECONDARY}>
-                        {t('pictures.mine')}
-                    </Link>
-                </div>
+                <p className="text-muted">{t('home.empty')}</p>
             </div>
         );
     }
+    // A survey the person wrote and takes part in is shown once, among their own, with their answer's status
+    const mineIds = new Set(home.mine.map((s) => s.id));
+    const myStatus = new Map(home.to_answer.filter((s) => mineIds.has(s.id)).map((s) => [s.id, s.status]));
+    const fromOthers = home.to_answer.filter((s) => !mineIds.has(s.id));
     return (
         <>
             {home.drafts.length > 0 && (
@@ -50,13 +46,13 @@ export function HomeLists({ home }: { home: HomeOut }) {
                     </ul>
                 </section>
             )}
-            {home.to_answer.length > 0 && (
+            {fromOthers.length > 0 && (
                 <section className={CARD} aria-labelledby="to-answer">
                     <h2 id="to-answer" className="mb-2 text-lg font-semibold">
                         {t('home.toAnswer')}
                     </h2>
                     <ul>
-                        {home.to_answer.map((s) => (
+                        {fromOthers.map((s) => (
                             <li key={s.id}>
                                 <Link to={`/s/${s.id}`} className={ROW}>
                                     <span className="font-medium">{s.title}</span>
@@ -70,36 +66,41 @@ export function HomeLists({ home }: { home: HomeOut }) {
                     </ul>
                 </section>
             )}
-            <section className={CARD} aria-labelledby="mine">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                    <h2 id="mine" className="text-lg font-semibold">
+            {home.mine.length > 0 && (
+                <section className={CARD} aria-labelledby="mine">
+                    <h2 id="mine" className="mb-2 text-lg font-semibold">
                         {t('home.mine')}
                     </h2>
-                    <div className="flex flex-wrap gap-2">
-                        <Link to="/pictures" className={BUTTON_SECONDARY}>
-                            {t('pictures.mine')}
-                        </Link>
-                        <Link to="/new" className={BUTTON}>
-                            {t('home.newSurvey')}
-                        </Link>
-                    </div>
-                </div>
-                <ul>
-                    {home.mine.map((s) => (
-                        <li key={s.id}>
-                            <Link to={`/s/${s.id}/results`} className={ROW}>
-                                <span className="font-medium">{s.title}</span>
-                                <span className="text-sm text-muted">
-                                    {s.open
-                                        ? t('home.roundProgress', { round: s.round, submitted: s.submitted, total: s.total })
-                                        : t('home.round', { round: s.round })}
-                                </span>
-                                <span className="ml-auto text-sm">{s.open ? t('home.open') : t('home.closed')}</span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            </section>
+                    <ul>
+                        {home.mine.map((s) => {
+                            const status = myStatus.get(s.id);
+                            return (
+                                <li key={s.id}>
+                                    <Link to={`/s/${s.id}/results`} className={ROW}>
+                                        <span className="font-medium">{s.title}</span>
+                                        <span className="text-sm text-muted">
+                                            {s.open
+                                                ? t('home.roundProgress', { round: s.round, submitted: s.submitted, total: s.total })
+                                                : t('home.round', { round: s.round })}
+                                        </span>
+                                        <span className="ml-auto text-sm">{s.open ? t('home.open') : t('home.closed')}</span>
+                                    </Link>
+                                    {status && (
+                                        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-2 pb-3">
+                                            <span className="text-sm">
+                                                {t('home.yourAnswer')} <span aria-hidden>{STATUS_SIGN[status]}</span> {t(`home.status.${status}`)}
+                                            </span>
+                                            <Link to={`/s/${s.id}`} className={BUTTON_SECONDARY}>
+                                                {t('home.answer')}
+                                            </Link>
+                                        </div>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            )}
         </>
     );
 }
@@ -121,7 +122,17 @@ export default function Home() {
 
     return (
         <div className={`${PAGE} space-y-4`}>
-            <h1 className="text-2xl font-bold">{t('common.appName')}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-bold">{t('common.appName')}</h1>
+                <div className="flex flex-wrap gap-2">
+                    <Link to="/pictures" className={BUTTON_SECONDARY}>
+                        {t('pictures.mine')}
+                    </Link>
+                    <Link to="/new" className={BUTTON}>
+                        {t('home.newSurvey')}
+                    </Link>
+                </div>
+            </div>
             {error && (
                 <p role="alert" className={ERROR}>
                     {error}

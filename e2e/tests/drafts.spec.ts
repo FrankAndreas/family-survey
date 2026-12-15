@@ -65,3 +65,31 @@ test('a draft is saved, stays private, and is started later', async ({ browser, 
     expect(errors).toEqual([]);
     expect(lenaErrors.filter(e => !e.includes('404'))).toEqual([]);
 });
+
+// The author who takes part answers their own survey: they land on it after starting, and it shows once at home
+test('an author who takes part lands on the answer page and finds it once at home', async ({ page, request }) => {
+    const author = await newPerson(request);
+    const errors = await login(page, author.name);
+
+    await page.getByRole('link', { name: 'New survey' }).click();
+    await page.getByRole('textbox', { name: 'Title' }).fill('Own weekend');
+    await page.getByRole('textbox', { name: 'Item 1' }).fill('Hike');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByRole('heading', { name: 'Draft' })).toBeVisible();
+    await page.getByRole('button', { name: 'Start survey' }).click();
+    await personButton(page, author.name).click();
+    await page.getByRole('button', { name: 'Start survey' }).click();
+
+    await expect(page.getByRole('link', { name: 'View results' })).toBeVisible();
+    expect(new URL(page.url()).pathname).not.toMatch(/results$/);
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Open for you' })).toHaveCount(0);
+    await expect(page.getByText('Own weekend')).toHaveCount(1);
+    await expect(page.getByText('Your answer:')).toBeVisible();
+    await page.getByRole('link', { name: 'Answer', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'View results' })).toBeVisible();
+    await page.getByRole('link', { name: 'View results' }).click();
+    await expect(page.getByRole('link', { name: 'Answer', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+});

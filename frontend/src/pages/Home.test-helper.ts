@@ -30,3 +30,16 @@ export const withDrafts: HomeOut = {
         { id: 'd2', title: 'Ferien', kind: 'pictures', size: 1 },
     ],
 };
+
+// A survey the person wrote and takes part in: in both lists from the server
+export const ownAndAnswering: HomeOut = {
+    to_answer: [
+        { id: 'm1', title: 'Wochenende', author: admin, round: 3, status: 'new' },
+        { id: 'a2', title: 'Ferien', author: { id: 2, name: 'Lena', color: 'pink' }, round: 1, status: 'submitted' },
+    ],
+    mine: [
+        { id: 'm1', title: 'Wochenende', round: 3, open: true, submitted: 2, total: 4 },
+        { id: 'm2', title: 'Geburtstag', round: 1, open: false, submitted: 4, total: 4 },
+    ],
+    drafts: [],
+};

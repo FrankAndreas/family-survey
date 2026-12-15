@@ -29,6 +29,13 @@ describe('start page loading', () => {
         expect(await screen.findByText('Wochenende')).toBeInTheDocument();
     });
 
+    it('Neue Umfrage and Meine Bilder are at the top, also while loading', () => {
+        getHome.mockReturnValue(new Promise(() => {}));
+        show();
+        expect(screen.getByRole('link', { name: 'Neue Umfrage' })).toHaveAttribute('href', '/new');
+        expect(screen.getByRole('link', { name: 'Meine Bilder' })).toHaveAttribute('href', '/pictures');
+    });
+
     it('a 503 shows the error instead of the list', async () => {
         getHome.mockRejectedValue(failure(503, 'hub_unavailable'));
         show();

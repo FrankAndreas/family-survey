@@ -210,7 +210,9 @@ export default function SurveyForm() {
             else if (mode === 'edit') await editRound(id, toBody('edit', state!, view!));
             else await sendAgain(id, toBody('again', state!, view!));
             done.current = true;
-            await navigate(`/s/${target}/results`);
+            // A started round opens on the survey: its author answers there if they take part, and is sent on to the
+            // results if not; an edit of a running round goes straight to the results
+            await navigate(mode === 'edit' ? `/s/${target}/results` : `/s/${target}`);
         } catch (e) {
             setError(errorMessage(e));
         } finally {

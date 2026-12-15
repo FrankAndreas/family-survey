@@ -3,7 +3,7 @@ import { StaticRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { stubBrowser } from '../browserStubs.test-helper';
 import type { HomeOut } from '../surveys';
-import { mine, toAnswer, withDrafts } from './Home.test-helper';
+import { mine, ownAndAnswering, toAnswer, withDrafts } from './Home.test-helper';
 
 stubBrowser('de');
 let HomeLists: typeof import('./Home').HomeLists;
@@ -37,16 +37,30 @@ describe('start page', () => {
         expect(html).toContain('offen');
         expect(html).toContain('geschlossen');
         expect(html).toContain('href="/s/m1/results"');
-        expect(html).toContain('href="/pictures"');
-        expect(html).toContain('Meine Bilder');
+        expect(html).not.toContain('Antworten');
     });
 
-    it('shows an empty state with the new-survey button when both lists are empty', () => {
+    it('a survey the person wrote and answers shows once, under Meine Umfragen, with their status and Antworten', () => {
+        const html = show(ownAndAnswering);
+        expect(html.split('Wochenende').length - 1).toBe(1);
+        expect(html).toContain('Für dich offen');
+        expect(html).toContain('Ferien');
+        expect(html.indexOf('Wochenende')).toBeGreaterThan(html.indexOf('Meine Umfragen'));
+        expect(html).toContain('Deine Antwort:');
+        expect(html).toContain('href="/s/m1/results"');
+        expect(html).toContain('href="/s/m1"');
+        expect(html).toContain('Antworten');
+    });
+
+    it('nothing open from others: no Für dich offen section', () => {
+        const html = show({ ...ownAndAnswering, to_answer: ownAndAnswering.to_answer.slice(0, 1) });
+        expect(html).not.toContain('Für dich offen');
+    });
+
+    it('shows an empty state when all lists are empty', () => {
         const html = show({ to_answer: [], mine: [], drafts: [] });
         expect(html).toContain('Noch keine Umfragen');
-        expect(html).toContain('Neue Umfrage');
-        expect(html).toContain('href="/new"');
-        expect(html).toContain('href="/pictures"');
+        expect(html).not.toContain('Meine Umfragen');
     });
 
     it('lists drafts first, untitled ones named so, linking to the draft', () => {
@@ -62,7 +76,7 @@ describe('start page', () => {
     it('only drafts is not the empty state', () => {
         const html = show(withDrafts);
         expect(html).not.toContain('Noch keine Umfragen');
-        expect(html).toContain('Meine Umfragen');
+        expect(html).not.toContain('Meine Umfragen');
     });
 
     it('no drafts, no drafts section', () => expect(show(mine)).not.toContain('Entwürfe'));

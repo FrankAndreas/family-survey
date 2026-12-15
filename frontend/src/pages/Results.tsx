@@ -112,6 +112,11 @@ export default function Results() {
                     {isOpen ? t('results.opened', { date: formatMoment(newest.opened_at) }) : t('results.closedAt', { date: formatMoment(newest.closed_at!) })}
                 </p>
             </div>
+            {isOpen && view.is_participant && (
+                <Link to={`/s/${view.id}`} className={`${BUTTON} inline-block`}>
+                    {view.my_submitted_at ? t('results.changeAnswer') : t('results.answer')}
+                </Link>
+            )}
             {isOpen && participants.length > 0 && (
                 <div className={`${CARD} space-y-3`}>
                     {/* Someone who left the app after submitting still counts in the header, so they stay under ✓ */}
