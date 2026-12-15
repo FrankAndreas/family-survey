@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { getHome, type HomeOut } from '../surveys';
 import { BUTTON, BUTTON_SECONDARY, CARD, ERROR, PAGE } from '../ui';
+
+// What the start page says when it is reached from starting a survey or sending answers
+export type HomeNotice = { notice: 'started'; title: string } | { notice: 'sent'; title: string; author: string };
 
 // The status is a word and a sign, never only a colour
 const STATUS_SIGN = { new: '●', submitted: '✓', check: '!' } as const;
@@ -107,6 +110,13 @@ export function HomeLists({ home }: { home: HomeOut }) {
 
 export default function Home() {
     const { t } = useTranslation();
+    const location = useLocation();
+    const navigate = useNavigate();
+    // Shown once: a reload or coming back later doesn't repeat it
+    const [notice] = useState(() => location.state as HomeNotice | null);
+    useEffect(() => {
+        if (location.state) void navigate('.', { replace: true, state: null });
+    }, [location.state, navigate]);
     const [home, setHome] = useState<HomeOut | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -133,6 +143,11 @@ export default function Home() {
                     </Link>
                 </div>
             </div>
+            {notice && (
+                <p role="status" className="rounded-lg border border-success/30 bg-success/15 p-3 text-sm">
+                    {notice.notice === 'started' ? t('home.started', { title: notice.title }) : t('home.sent', { title: notice.title, author: notice.author })}
+                </p>
+            )}
             {error && (
                 <p role="alert" className={ERROR}>
                     {error}

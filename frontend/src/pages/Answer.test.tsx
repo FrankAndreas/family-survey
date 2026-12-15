@@ -63,21 +63,18 @@ describe('answer page', () => {
         expect(choice('See', 'Nein')).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('after submit says it is sent and keeps the buttons usable', async () => {
+    it('after submit goes to the start page, which says it is sent', async () => {
         getSurvey.mockResolvedValue(survey);
         submitAnswers.mockResolvedValue(submitted);
         const user = userEvent.setup();
-        show();
+        const router = show();
         await screen.findByText('Wandern');
         await user.click(choice('Wandern', 'Ja'));
         await user.click(choice('See', 'Nein'));
         await user.click(submit());
         expect(submitAnswers).toHaveBeenCalledWith('s1', survey, { 10: 'yes', 11: 'no' });
-        expect(
-            await screen.findByText('Abgeschickt. Du kannst deine Antworten ändern, bis Admin die Umfrage schliesst.'),
-        ).toBeInTheDocument();
-        await user.click(choice('See', 'Ja'));
-        expect(choice('See', 'Ja')).toHaveAttribute('aria-pressed', 'true');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+        expect(router.state.location.state).toEqual({ notice: 'sent', title: survey.title, author: 'Admin' });
     });
 
     it('a changed item is highlighted with the old wording, and the earlier answer stays selected', async () => {

@@ -177,3 +177,15 @@ export async function startPictureSurvey(
         title, kind: 'pictures', question: 'Which one do you like better?', pairs: [{ picture_a: a, picture_b: b, label_a: 'Blue', label_b: 'Yellow' }], participants: ids,
     })).id;
 }
+
+// Starting a survey goes to the start page, which says so; the survey's row under "My surveys" opens its results
+export async function openStarted(page: Page, title: string): Promise<void> {
+    await expect(page.getByRole('status')).toContainText(`«${title}» has started.`);
+    await page.getByRole('region', { name: 'My surveys' }).getByRole('link', { name: new RegExp(`^${title}`) }).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+}
+
+// Sending answers goes to the start page, which says so
+export async function sentHome(page: Page, title: string): Promise<void> {
+    await expect(page.getByRole('status')).toContainText(`Answers to «${title}» sent.`);
+}

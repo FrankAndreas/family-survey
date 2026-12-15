@@ -33,6 +33,8 @@ const de = {
         open: 'offen',
         closed: 'geschlossen',
         yourAnswer: 'Deine Antwort:',
+        started: '«{{title}}» ist gestartet.',
+        sent: 'Antworten zu «{{title}}» abgeschickt. Du kannst sie ändern, bis {{author}} die Umfrage schliesst.',
         answer: 'Antworten',
         newSurvey: 'Neue Umfrage',
         emptyTitle: 'Noch keine Umfragen',

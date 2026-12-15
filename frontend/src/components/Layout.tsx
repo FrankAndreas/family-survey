@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { hubLinks } from '../api';
 
@@ -39,9 +39,9 @@ export default function Layout() {
             </a>
             <header className="sticky top-0 z-10 border-b border-line bg-page/70 backdrop-blur-md">
                 <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-                    <span className="mr-auto text-lg font-bold">
+                    <Link to="/" className="mr-auto rounded-lg text-lg font-bold hover:opacity-80">
                         <span aria-hidden>🗳️</span> <span className="bg-gradient-to-r from-accent to-accent-2 bg-clip-text text-transparent">{t('common.appName')}</span>
-                    </span>
+                    </Link>
                     {hubUrl && (
                         <a href={hubUrl} className="text-sm text-muted hover:text-ink">
                             {t('nav.hub')}

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { login, newPerson, otherPage, personButton } from './helpers';
+import { login, newPerson, openStarted, otherPage, personButton, sentHome } from './helpers';
 
 async function noViolations(page: Page, state: string) {
     const { violations } = await new AxeBuilder({ page })
@@ -47,7 +47,7 @@ test('a draft is saved, stays private, and is started later', async ({ browser, 
     await noViolations(page, 'draft asking for people');
     await personButton(page, lena.name).click();
     await page.getByRole('button', { name: 'Start survey' }).click();
-    await expect(page.getByRole('heading', { name: 'Summer holidays' })).toBeVisible();
+    await openStarted(page, 'Summer holidays');
     await expect(page.getByText('0 of 1 submitted').first()).toBeVisible();
 
     // Lena answers it
@@ -56,7 +56,7 @@ test('a draft is saved, stays private, and is started later', async ({ browser, 
     for (const item of ['Beach', 'Mountains'])
         await lenaPage.getByRole('group', { name: item, exact: true }).getByRole('button', { name: 'Yes' }).click();
     await lenaPage.getByRole('button', { name: 'Submit' }).click();
-    await expect(lenaPage.getByRole('status')).toContainText('Submitted.');
+    await sentHome(lenaPage, 'Summer holidays');
 
     // No drafts left
     await page.goto('/');
@@ -66,8 +66,8 @@ test('a draft is saved, stays private, and is started later', async ({ browser, 
     expect(lenaErrors.filter(e => !e.includes('404'))).toEqual([]);
 });
 
-// The author who takes part answers their own survey: they land on it after starting, and it shows once at home
-test('an author who takes part lands on the answer page and finds it once at home', async ({ page, request }) => {
+// The author who takes part answers their own survey: home after starting, found once there, home after sending
+test('an author who takes part answers from the start page and the results, and goes home after sending', async ({ page, request }) => {
     const author = await newPerson(request);
     const errors = await login(page, author.name);
 
@@ -80,16 +80,22 @@ test('an author who takes part lands on the answer page and finds it once at hom
     await personButton(page, author.name).click();
     await page.getByRole('button', { name: 'Start survey' }).click();
 
-    await expect(page.getByRole('link', { name: 'View results' })).toBeVisible();
-    expect(new URL(page.url()).pathname).not.toMatch(/results$/);
-
-    await page.goto('/');
+    await expect(page.getByRole('status')).toContainText('«Own weekend» has started.');
     await expect(page.getByRole('heading', { name: 'Open for you' })).toHaveCount(0);
-    await expect(page.getByText('Own weekend')).toHaveCount(1);
+    await expect(page.getByText('Own weekend', { exact: true })).toHaveCount(1);
     await expect(page.getByText('Your answer:')).toBeVisible();
+
+    // From the results to answering, and home again after sending
+    await page.getByRole('region', { name: 'My surveys' }).getByRole('link', { name: /^Own weekend/ }).click();
     await page.getByRole('link', { name: 'Answer', exact: true }).click();
-    await expect(page.getByRole('link', { name: 'View results' })).toBeVisible();
-    await page.getByRole('link', { name: 'View results' }).click();
-    await expect(page.getByRole('link', { name: 'Answer', exact: true })).toBeVisible();
+    await page.getByRole('group', { name: 'Hike', exact: true }).getByRole('button', { name: 'Yes' }).click();
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await sentHome(page, 'Own weekend');
+    await expect(page.getByText('Your answer: ✓ submitted')).toBeVisible();
+
+    // The app's name leads home from anywhere
+    await page.getByRole('link', { name: 'Answer', exact: true }).click();
+    await page.getByRole('link', { name: /Surveys/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'Surveys', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answerAll, call, login, newPerson, startPictureSurvey, startSurvey } from './helpers';
+import { answerAll, call, login, newPerson, openStarted, startPictureSurvey, startSurvey } from './helpers';
 
 // Nothing is wider than the screen
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -38,7 +38,7 @@ test('the pages fit the phone', async ({ page, request }) => {
     }
     expect(await page.evaluate(sideways)).toBeLessThanOrEqual(0);
     await page.getByRole('button', { name: 'Start new round' }).click();
-    await expect(page.getByRole('heading', { name: /A long title/ })).toBeVisible();
+    await openStarted(page, 'A long title for a weekend away with the whole family');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Send again' })).toBeVisible();
     expect(await page.evaluate(sideways)).toBeLessThanOrEqual(0);
