@@ -2,6 +2,11 @@
 
 Date: 2026-12-14. Status: draft for review.
 
+> **Outcome (2026-12-15):** Go replaced Python after a short trial on the NAS: it starts in about 5 seconds instead of
+> 25 and feels clearly faster. Andreas decided without the planned memory measurement and the full trial week. The
+> Python backend, its tests and the trial tools are deleted (last commit with them: `211d153`); `backend-go/` is now
+> `backend/`. The migration runner comes with the first schema change (`0006`).
+
 ## Why
 
 The NAS (1.75 GB RAM) runs ~25 containers and keeps ~1.9 GB in swap, so an app that wasn't used for a while is read

@@ -138,30 +138,15 @@ fi
 log "Updating:${changed:- (forced)}"
 
 # Back up the database first: a new version may change it when it starts.
-# Writes the backup to stdout, using SQLite's online-backup API (a consistent
+# Writes the backup to stdout, using the backend's own backup command (a consistent
 # copy even while the backend is writing), through the running backend or a
-# one-off backend container if it is stopped. The Go backend's image (trial,
-# README_DOCKER.md) has no Python: its own "survey backup -" does the same.
-# The image decides, so sh picks inside the container (both images have sh).
+# one-off backend container if it is stopped.
 backup_sqlite() {
-    local runner=(exec -T backend)
-    [ -z "$(running_container_of backend)" ] && runner=(run --rm --no-deps -T --entrypoint sh backend)
-    [ "${runner[0]}" = exec ] && runner+=(sh)
-    # shellcheck disable=SC2016  # $0 is expanded by the container's sh
-    compose "${runner[@]}" -c 'if command -v survey >/dev/null 2>&1; then exec survey backup -; else exec python -c "$0"; fi' '
-import os, sqlite3, sys, tempfile
-path = os.environ["DATABASE_URL"].split("sqlite:///", 1)[1]
-tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-tmp.close()
-src = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
-dst = sqlite3.connect(tmp.name)
-src.backup(dst)
-dst.close()
-src.close()
-with open(tmp.name, "rb") as f:
-    sys.stdout.buffer.write(f.read())
-os.unlink(tmp.name)
-'
+    if [ -n "$(running_container_of backend)" ]; then
+        compose exec -T backend survey backup -
+    else
+        compose run --rm --no-deps -T --entrypoint survey backend backup -
+    fi
 }
 
 backend_cid=$(container_of backend)
