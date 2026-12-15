@@ -13,106 +13,11 @@ export interface paths {
         };
         /**
          * Public Config
-         * @description What the pages need before anyone is logged in (e.g. "no access"): where the hub is (to log in), where logging
-         *     out goes (at home the hub's logout page, which ends the login for every app; from outside Cloudflare Access's) and
-         *     the language for browsers that speak neither German nor English.
+         * @description What the pages need before anyone is logged in (e.g. "no access"): where the hub is (to log in), where logging out goes (at home the hub's logout page, which ends the login for every app; from outside Cloudflare Access's) and the language for browsers that speak neither German nor English.
          */
-        get: operations["public_config_api_config_get"];
+        get: operations["public_config"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Me */
-        get: operations["me_api_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Users
-         * @description The people the hub lists for the surveys, for the person picker: the hub's current state, not the one of up to
-         *     a minute ago.
-         */
-        get: operations["list_users_api_users_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/home": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Home */
-        get: operations["home_api_home_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/surveys/{survey_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Survey */
-        get: operations["get_survey_api_surveys__survey_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete
-         * @description pictures=delete: also the survey's pictures that no other survey uses; without it they all stay.
-         */
-        delete: operations["delete_api_surveys__survey_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/surveys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create */
-        post: operations["create_api_surveys_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -129,7 +34,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** New Draft */
-        post: operations["new_draft_api_drafts_post"];
+        post: operations["new_draft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -145,7 +50,7 @@ export interface paths {
         };
         get?: never;
         /** Save Draft */
-        put: operations["save_draft_api_drafts__survey_id__put"];
+        put: operations["save_draft"];
         post?: never;
         delete?: never;
         options?: never;
@@ -163,7 +68,233 @@ export interface paths {
         get?: never;
         put?: never;
         /** Send Draft */
-        post: operations["send_draft_api_drafts__survey_id__send_post"];
+        post: operations["send_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home */
+        get: operations["home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pictures
+         * @description One's own pictures, newest first. `category`: only that one ("" for those without); `q`: the label contains it, regardless of case (compared in Go: SQLite's lower() knows only ASCII).
+         */
+        get: operations["list_pictures"];
+        put?: never;
+        /**
+         * Upload
+         * @description A picture into one's collection; the same picture again answers the one already there.
+         */
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categories */
+        get: operations["categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures/from-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From Link
+         * @description A picture from a link (public addresses only, see package linkfetch) into one's collection, without a label.
+         */
+        post: operations["from_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage */
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pictures/{picture_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture Bytes
+         * @description The picture's bytes, or its thumbnail, for whoever may see it (pictures.visible); for anyone else 404.
+         */
+        get: operations["picture_bytes"];
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_picture"];
+        options?: never;
+        head?: never;
+        /** Edit */
+        patch: operations["edit"];
+        trace?: never;
+    };
+    "/api/survey-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Survey Schema
+         * @description The import format as JSON Schema, generated from the import model: nobody writes it by hand, so it can't disagree with the limits. The page reads its limits from here, and copies it for the family chat's AI.
+         */
+        get: operations["survey_schema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Survey */
+        get: operations["get_survey"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete
+         * @description pictures=delete: also the survey's pictures that no other survey uses; without it they all stay.
+         */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Answer */
+        put: operations["answer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/surveys/{survey_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results */
+        get: operations["results"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -184,7 +315,7 @@ export interface paths {
         options?: never;
         head?: never;
         /** Edit Round */
-        patch: operations["edit_round_api_surveys__survey_id__round_patch"];
+        patch: operations["edit_round"];
         trace?: never;
     };
     "/api/surveys/{survey_id}/round/close": {
@@ -197,7 +328,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Close */
-        post: operations["close_api_surveys__survey_id__round_close_post"];
+        post: operations["close"];
         delete?: never;
         options?: never;
         head?: never;
@@ -214,48 +345,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Again */
-        post: operations["again_api_surveys__survey_id__rounds_post"];
+        post: operations["again"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/surveys/{survey_id}/answers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Answer */
-        put: operations["answer_api_surveys__survey_id__answers_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/surveys/{survey_id}/results": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Results */
-        get: operations["results_api_surveys__survey_id__results_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/survey-schema": {
+    "/api/users": {
         parameters: {
             query?: never;
             header?: never;
@@ -263,118 +360,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Survey Schema
-         * @description The import format as JSON Schema, generated from schemas.SurveyImport: nobody writes it by hand, so it can't
-         *     disagree with the limits. The page reads its limits from here, and copies it for the family chat's AI.
+         * List Users
+         * @description The people the hub lists for the surveys, for the person picker: the hub's current state, not the one of up to a minute ago.
          */
-        get: operations["survey_schema_api_survey_schema_get"];
+        get: operations["list_users"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/pictures": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Pictures
-         * @description One's own pictures, newest first. `category`: only that one ("" for those without); `q`: the label contains
-         *     it, regardless of case (compared in Python: SQLite's lower() knows only ASCII).
-         */
-        get: operations["list_pictures_api_pictures_get"];
-        put?: never;
-        /**
-         * Upload
-         * @description A picture into one's collection; the same picture again answers the one already there.
-         */
-        post: operations["upload_api_pictures_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pictures/from-link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * From Link
-         * @description A picture from a link (public addresses only, see linkfetch.py) into one's collection, without a label.
-         */
-        post: operations["from_link_api_pictures_from_link_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pictures/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Categories */
-        get: operations["categories_api_pictures_categories_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pictures/usage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Usage */
-        get: operations["usage_api_pictures_usage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pictures/{picture_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Picture Bytes
-         * @description The picture's bytes, or its thumbnail, for whoever may see it (pictures.visible); for anyone else 404.
-         */
-        get: operations["picture_bytes_api_pictures__picture_id__get"];
-        put?: never;
-        post?: never;
-        /** Delete */
-        delete: operations["delete_api_pictures__picture_id__delete"];
-        options?: never;
-        head?: never;
-        /** Edit */
-        patch: operations["edit_api_pictures__picture_id__patch"];
         trace?: never;
     };
     "/health": {
@@ -384,8 +379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
-        get: operations["health_health_get"];
+        get: operations["health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -398,560 +392,329 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AgainIn */
         AgainIn: {
-            /** Title */
-            title: string;
-            /**
-             * Items
-             * @default []
-             */
+            /** @default [] */
             items: components["schemas"]["AgainItemIn"][];
-            /** Question */
-            question?: string | null;
-            /**
-             * Pairs
-             * @default []
-             */
+            /** @default [] */
             pairs: components["schemas"]["AgainPairIn"][];
-            /**
-             * Sections
-             * @default []
-             */
-            sections: components["schemas"]["SectionIn"][];
-            /** Participants */
             participants: number[];
+            question?: string | null;
+            /** @default [] */
+            sections: components["schemas"]["SectionIn"][];
+            title: string;
         };
-        /** AgainItemIn */
         AgainItemIn: {
-            /** Item Id */
+            /** Format: int64 */
             item_id: number | null;
-            /** Text */
             text: string;
         };
-        /** AgainPairIn */
         AgainPairIn: {
-            /** Item Id */
+            /** Format: int64 */
             item_id: number | null;
-            /** Picture A */
-            picture_a: string;
-            /** Picture B */
-            picture_b: string;
-            /**
-             * Label A
-             * @default
-             */
+            /** @default  */
             label_a: string;
-            /**
-             * Label B
-             * @default
-             */
+            /** @default  */
             label_b: string;
+            picture_a: string;
+            picture_b: string;
         };
-        /** AnswerIn */
         AnswerIn: {
-            /** Item Id */
+            changed_at: string | null;
+            /** Format: int64 */
             item_id: number;
             value: components["schemas"]["AnswerValue"];
-            /** Changed At */
-            changed_at: string | null;
         };
-        /**
-         * AnswerValue
-         * @enum {string}
-         */
+        /** @enum {string} */
         AnswerValue: "yes" | "maybe" | "no" | "a" | "b";
-        /** AnswersIn */
         AnswersIn: {
-            /** Round */
-            round: number;
-            /** Answers */
             answers: components["schemas"]["AnswerIn"][];
+            /** Format: int64 */
+            round: number;
         };
-        /** Body_upload_api_pictures_post */
         Body_upload_api_pictures_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** Format: binary */
             file: string;
-            /**
-             * Label
-             * @description Without it, the file's name is the label
-             */
             label?: string | null;
         };
-        /** CategoriesOut */
         CategoriesOut: {
-            /** Categories */
             categories: components["schemas"]["CategoryOut"][];
-            /** Uncategorised */
+            /** Format: int64 */
             uncategorised: number;
         };
-        /** CategoryOut */
         CategoryOut: {
-            /** Name */
-            name: string;
-            /** Count */
+            /** Format: int64 */
             count: number;
+            name: string;
         };
-        /** ConfigOut */
         ConfigOut: {
-            /** Hub Public Url */
-            hub_public_url: string;
-            /** Logout Url */
-            logout_url: string;
-            /**
-             * Default Language
-             * @enum {string}
-             */
+            /** @enum {string} */
             default_language: "de" | "en";
+            hub_public_url: string;
+            logout_url: string;
             picture_limits: components["schemas"]["PictureLimits"];
         };
-        /** CreatedOut */
         CreatedOut: {
-            /** Id */
             id: string;
         };
-        /**
-         * DraftIn
-         * @description A draft's whole content as the form has it; only the limits are checked until it is sent.
-         */
         DraftIn: {
-            /**
-             * Title
-             * @default
-             */
-            title: string;
+            /** @default [] */
+            items: string[];
             /** @default yes_no */
             kind: components["schemas"]["SurveyKind"];
-            /**
-             * Items
-             * @default []
-             */
-            items: string[];
-            /** Question */
-            question?: string | null;
-            /**
-             * Pairs
-             * @default []
-             */
+            /** @default [] */
             pairs: components["schemas"]["DraftPairIn"][];
-            /**
-             * Sections
-             * @default []
-             */
+            question?: string | null;
+            /** @default [] */
             sections: components["schemas"]["SectionIn"][];
-        };
-        /** DraftPairIn */
-        DraftPairIn: {
-            /** Picture A */
-            picture_a?: string | null;
-            /** Picture B */
-            picture_b?: string | null;
-            /**
-             * Label A
-             * @default
-             */
-            label_a: string;
-            /**
-             * Label B
-             * @default
-             */
-            label_b: string;
-        };
-        /** DraftRow */
-        DraftRow: {
-            /** Id */
-            id: string;
-            /** Title */
+            /** @default  */
             title: string;
-            kind: components["schemas"]["SurveyKind"];
-            /** Size */
-            size: number;
         };
-        /** HTTPValidationError */
+        DraftPairIn: {
+            /** @default  */
+            label_a: string;
+            /** @default  */
+            label_b: string;
+            picture_a?: string | null;
+            picture_b?: string | null;
+        };
+        DraftRow: {
+            id: string;
+            kind: components["schemas"]["SurveyKind"];
+            /** Format: int64 */
+            size: number;
+            title: string;
+        };
         HTTPValidationError: {
-            /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HomeOut */
         HomeOut: {
-            /** To Answer */
-            to_answer: components["schemas"]["ToAnswer"][];
-            /** Mine */
-            mine: components["schemas"]["Mine"][];
-            /** Drafts */
             drafts: components["schemas"]["DraftRow"][];
+            mine: components["schemas"]["Mine"][];
+            to_answer: components["schemas"]["ToAnswer"][];
         };
-        /** ItemTextIn */
         ItemTextIn: {
-            /** Item Id */
+            /** Format: int64 */
             item_id: number;
-            /** Text */
             text: string;
         };
-        /** MeOut */
         MeOut: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            role: components["schemas"]["UserRole"];
-            /**
-             * Language
-             * @enum {string}
-             */
-            language: "de" | "en";
-            /** Theme */
-            theme: string;
-            /** Color */
             color: string | null;
-            /** Outside */
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            language: "de" | "en";
+            name: string;
             outside: boolean;
+            role: components["schemas"]["UserRole"];
+            theme: string;
         };
-        /** Mine */
         Mine: {
-            /** Id */
             id: string;
-            /** Title */
-            title: string;
-            /** Round */
-            round: number;
-            /** Open */
             open: boolean;
-            /** Submitted */
+            /** Format: int64 */
+            round: number;
+            /** Format: int64 */
             submitted: number;
-            /** Total */
+            title: string;
+            /** Format: int64 */
             total: number;
         };
-        /** PairIn */
         PairIn: {
-            /** Picture A */
+            /** @default  */
+            label_a: string;
+            /** @default  */
+            label_b: string;
             picture_a: string;
-            /** Picture B */
             picture_b: string;
-            /**
-             * Label A
-             * @default
-             */
-            label_a: string;
-            /**
-             * Label B
-             * @default
-             */
-            label_b: string;
         };
-        /** PairLabelsIn */
         PairLabelsIn: {
-            /** Item Id */
+            /** Format: int64 */
             item_id: number;
-            /** Label A */
             label_a: string;
-            /** Label B */
             label_b: string;
         };
-        /** ParticipantOut */
         ParticipantOut: {
-            person: components["schemas"]["PersonOut"];
-            /** Active */
             active: boolean;
-            /** Submitted */
-            submitted: boolean;
-            /** Needs Check */
             needs_check: boolean;
+            person: components["schemas"]["PersonOut"];
+            submitted: boolean;
         };
-        /**
-         * PersonOut
-         * @description What anyone may know of a person: never e-mail, role, theme or language (those are only in MeOut, for oneself).
-         */
         PersonOut: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Color */
             color: string | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
-        /** PictureEditIn */
         PictureEditIn: {
-            /** Label */
-            label?: string | null;
-            /** Category */
             category?: string | null;
+            label?: string | null;
         };
-        /** PictureFromLinkIn */
         PictureFromLinkIn: {
-            /** Url */
             url: string;
         };
-        /**
-         * PictureLimits
-         * @description The picture surveys' limits from limits.py: the page checks with these, never its own copy.
-         */
         PictureLimits: {
-            /** Max Question */
-            max_question: number;
-            /** Max Label */
-            max_label: number;
-            /** Max Category */
+            /** Format: int64 */
             max_category: number;
-            /** Max Pairs */
+            /** Format: int64 */
+            max_label: number;
+            /** Format: int64 */
             max_pairs: number;
-            /** Max Upload Bytes */
+            /** Format: int64 */
+            max_question: number;
+            /** Format: int64 */
             max_upload_bytes: number;
         };
-        /** PictureOut */
         PictureOut: {
-            /** Id */
-            id: string;
-            /** Label */
-            label: string;
-            /** Category */
             category: string;
-            /** Width */
-            width: number;
-            /** Height */
+            /** Format: int64 */
             height: number;
-            /** Uses */
+            id: string;
+            label: string;
+            /** Format: int64 */
             uses: number;
+            /** Format: int64 */
+            width: number;
         };
-        /** PictureUsageOut */
         PictureUsageOut: {
-            /** Count */
-            count: number;
-            /** Bytes */
+            /** Format: int64 */
             bytes: number;
+            /** Format: int64 */
+            count: number;
         };
-        /** ResultAnswer */
         ResultAnswer: {
-            person: components["schemas"]["PersonOut"];
-            /** Item Id */
+            /** Format: int64 */
             item_id: number;
-            value: components["schemas"]["AnswerValue"];
-            /** Old Wording */
             old_wording: boolean;
+            person: components["schemas"]["PersonOut"];
+            value: components["schemas"]["AnswerValue"];
         };
-        /** ResultItem */
         ResultItem: {
-            /** Item Id */
+            /** Format: int64 */
             item_id: number;
-            /** Text */
-            text: string;
-            /** Picture A */
-            picture_a: string | null;
-            /** Picture B */
-            picture_b: string | null;
-            /** Label A */
             label_a: string | null;
-            /** Label B */
             label_b: string | null;
+            picture_a: string | null;
+            picture_b: string | null;
+            text: string;
         };
-        /** ResultsOut */
         ResultsOut: {
-            /** Rounds */
             rounds: components["schemas"]["RoundResult"][];
         };
-        /** RoundEditIn */
         RoundEditIn: {
-            /** Title */
-            title?: string | null;
-            /** Items */
-            items?: components["schemas"]["ItemTextIn"][] | null;
-            /** Question */
-            question?: string | null;
-            /** Labels */
-            labels?: components["schemas"]["PairLabelsIn"][] | null;
-            /** Sections */
-            sections?: components["schemas"]["SectionTitleIn"][] | null;
-            /**
-             * Add
-             * @default []
-             */
+            /** @default [] */
             add: number[];
-            /**
-             * Remove
-             * @default []
-             */
+            items?: components["schemas"]["ItemTextIn"][] | null;
+            labels?: components["schemas"]["PairLabelsIn"][] | null;
+            question?: string | null;
+            /** @default [] */
             remove: number[];
+            sections?: components["schemas"]["SectionTitleIn"][] | null;
+            title?: string | null;
         };
-        /** RoundItemOut */
         RoundItemOut: {
-            /** Item Id */
-            item_id: number;
-            /** Text */
-            text: string;
-            /** Changed At */
             changed_at: string | null;
-            /** Previous Text */
-            previous_text: string | null;
-            /** Picture A */
-            picture_a: string | null;
-            /** Picture B */
-            picture_b: string | null;
-            /** Label A */
-            label_a: string | null;
-            /** Label B */
-            label_b: string | null;
-            /** Changed Since My Submit */
             changed_since_my_submit: boolean;
+            /** Format: int64 */
+            item_id: number;
+            label_a: string | null;
+            label_b: string | null;
+            picture_a: string | null;
+            picture_b: string | null;
+            previous_text: string | null;
+            text: string;
         };
-        /** RoundResult */
         RoundResult: {
-            /** Number */
-            number: number;
-            /**
-             * Opened At
-             * Format: date-time
-             */
-            opened_at: string;
-            /** Closed At */
-            closed_at: string | null;
-            /** Submitted */
-            submitted: number;
-            /** Total */
-            total: number;
-            /** Items */
-            items: components["schemas"]["ResultItem"][];
-            /** Sections */
-            sections: components["schemas"]["SectionOut"][];
-            /** Answers */
             answers: components["schemas"]["ResultAnswer"][];
-        };
-        /** RoundView */
-        RoundView: {
-            /** Number */
-            number: number;
-            /** Opened At */
-            opened_at: string | null;
-            /** Closed At */
             closed_at: string | null;
-            /** Items */
+            items: components["schemas"]["ResultItem"][];
+            /** Format: int64 */
+            number: number;
+            opened_at: string;
+            sections: components["schemas"]["SectionOut"][];
+            /** Format: int64 */
+            submitted: number;
+            /** Format: int64 */
+            total: number;
+        };
+        RoundView: {
+            closed_at: string | null;
             items: components["schemas"]["RoundItemOut"][];
-            /** Sections */
+            /** Format: int64 */
+            number: number;
+            opened_at: string | null;
             sections: components["schemas"]["SectionOut"][];
         };
-        /** SectionIn */
         SectionIn: {
-            /** Title */
-            title: string;
-            /** Start */
+            /** Format: int64 */
             start: number;
+            title: string;
         };
-        /** SectionOut */
         SectionOut: {
-            /** Position */
+            /** Format: int64 */
             position: number;
-            /** Title */
-            title: string;
-            /** Start */
+            /** Format: int64 */
             start: number;
-        };
-        /** SectionTitleIn */
-        SectionTitleIn: {
-            /** Position */
-            position: number;
-            /** Title */
             title: string;
         };
-        /** SendIn */
+        SectionTitleIn: {
+            /** Format: int64 */
+            position: number;
+            title: string;
+        };
         SendIn: {
-            /** Participants */
             participants: number[];
         };
-        /** SurveyIn */
         SurveyIn: {
-            /** Title */
-            title: string;
+            /** @default [] */
+            items: string[];
             /** @default yes_no */
             kind: components["schemas"]["SurveyKind"];
-            /**
-             * Items
-             * @default []
-             */
-            items: string[];
-            /** Question */
-            question?: string | null;
-            /**
-             * Pairs
-             * @default []
-             */
+            /** @default [] */
             pairs: components["schemas"]["PairIn"][];
-            /**
-             * Sections
-             * @default []
-             */
-            sections: components["schemas"]["SectionIn"][];
-            /** Participants */
             participants: number[];
-        };
-        /**
-         * SurveyKind
-         * @enum {string}
-         */
-        SurveyKind: "yes_no" | "pictures";
-        /** SurveyView */
-        SurveyView: {
-            /** Id */
-            id: string;
-            /** Title */
+            question?: string | null;
+            /** @default [] */
+            sections: components["schemas"]["SectionIn"][];
             title: string;
-            kind: components["schemas"]["SurveyKind"];
-            /** Question */
-            question: string | null;
+        };
+        /** @enum {string} */
+        SurveyKind: "yes_no" | "pictures";
+        SurveyView: {
             author: components["schemas"]["PersonOut"];
-            /** Is Author */
-            is_author: boolean;
-            /** Is Participant */
-            is_participant: boolean;
-            /** Draft */
+            default_participants: number[] | null;
             draft: boolean;
-            round: components["schemas"]["RoundView"];
-            /** My Answers */
+            id: string;
+            is_author: boolean;
+            is_participant: boolean;
+            kind: components["schemas"]["SurveyKind"];
             my_answers: {
                 [key: string]: components["schemas"]["AnswerValue"];
             } | null;
-            /** My Submitted At */
             my_submitted_at: string | null;
-            /** Participants */
-            participants: components["schemas"]["ParticipantOut"][] | null;
-            /** Default Participants */
-            default_participants: number[] | null;
-            /** Only Here Pictures */
+            /** Format: int64 */
             only_here_pictures: number | null;
-        };
-        /** ToAnswer */
-        ToAnswer: {
-            /** Id */
-            id: string;
-            /** Title */
+            participants: components["schemas"]["ParticipantOut"][] | null;
+            question: string | null;
+            round: components["schemas"]["RoundView"];
             title: string;
-            author: components["schemas"]["PersonOut"];
-            /** Round */
-            round: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "new" | "submitted" | "check";
         };
-        /**
-         * UserRole
-         * @enum {string}
-         */
+        ToAnswer: {
+            author: components["schemas"]["PersonOut"];
+            id: string;
+            /** Format: int64 */
+            round: number;
+            /** @enum {string} */
+            status: "new" | "submitted" | "check";
+            title: string;
+        };
+        /** @enum {string} */
         UserRole: "PARENT" | "CHILD";
-        /** ValidationError */
         ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
             ctx?: Record<string, never>;
+            input?: unknown;
+            loc: (string | number)[];
+            msg: string;
+            type: string;
         };
     };
     responses: never;
@@ -962,7 +725,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    public_config_api_config_get: {
+    public_config: {
         parameters: {
             query?: never;
             header?: never;
@@ -971,7 +734,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -980,90 +743,8 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigOut"];
                 };
             };
-        };
-    };
-    me_api_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MeOut"];
-                };
-            };
-        };
-    };
-    list_users_api_users_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PersonOut"][];
-                };
-            };
-        };
-    };
-    home_api_home_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HomeOut"];
-                };
-            };
-        };
-    };
-    get_survey_api_surveys__survey_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                survey_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SurveyView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1073,71 +754,7 @@ export interface operations {
             };
         };
     };
-    delete_api_surveys__survey_id__delete: {
-        parameters: {
-            query?: {
-                pictures?: "delete" | null;
-            };
-            header?: never;
-            path: {
-                survey_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_api_surveys_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SurveyIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    new_draft_api_drafts_post: {
+    new_draft: {
         parameters: {
             query?: never;
             header?: never;
@@ -1150,7 +767,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1159,8 +776,8 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1170,7 +787,7 @@ export interface operations {
             };
         };
     };
-    save_draft_api_drafts__survey_id__put: {
+    save_draft: {
         parameters: {
             query?: never;
             header?: never;
@@ -1185,7 +802,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1194,8 +811,8 @@ export interface operations {
                     "application/json": components["schemas"]["SurveyView"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1205,7 +822,7 @@ export interface operations {
             };
         };
     };
-    send_draft_api_drafts__survey_id__send_post: {
+    send_draft: {
         parameters: {
             query?: never;
             header?: never;
@@ -1220,7 +837,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1229,8 +846,8 @@ export interface operations {
                     "application/json": components["schemas"]["SurveyView"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1240,174 +857,7 @@ export interface operations {
             };
         };
     };
-    edit_round_api_surveys__survey_id__round_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                survey_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RoundEditIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SurveyView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    close_api_surveys__survey_id__round_close_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                survey_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SurveyView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    again_api_surveys__survey_id__rounds_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                survey_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgainIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SurveyView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    answer_api_surveys__survey_id__answers_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                survey_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswersIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SurveyView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    results_api_surveys__survey_id__results_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                survey_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResultsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    survey_schema_api_survey_schema_get: {
+    home: {
         parameters: {
             query?: never;
             header?: never;
@@ -1416,20 +866,56 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    list_pictures_api_pictures_get: {
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pictures: {
         parameters: {
             query?: {
                 category?: string | null;
@@ -1441,7 +927,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1450,8 +936,8 @@ export interface operations {
                     "application/json": components["schemas"]["PictureOut"][];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1461,7 +947,7 @@ export interface operations {
             };
         };
     };
-    upload_api_pictures_post: {
+    upload: {
         parameters: {
             query?: never;
             header?: never;
@@ -1474,7 +960,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1483,8 +969,8 @@ export interface operations {
                     "application/json": components["schemas"]["PictureOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1494,7 +980,36 @@ export interface operations {
             };
         };
     };
-    from_link_api_pictures_from_link_post: {
+    categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriesOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    from_link: {
         parameters: {
             query?: never;
             header?: never;
@@ -1507,7 +1022,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1516,8 +1031,8 @@ export interface operations {
                     "application/json": components["schemas"]["PictureOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1527,7 +1042,7 @@ export interface operations {
             };
         };
     };
-    categories_api_pictures_categories_get: {
+    usage: {
         parameters: {
             query?: never;
             header?: never;
@@ -1536,27 +1051,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CategoriesOut"];
-                };
-            };
-        };
-    };
-    usage_api_pictures_usage_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1565,9 +1060,18 @@ export interface operations {
                     "application/json": components["schemas"]["PictureUsageOut"];
                 };
             };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    picture_bytes_api_pictures__picture_id__get: {
+    picture_bytes: {
         parameters: {
             query?: {
                 size?: "thumb" | null;
@@ -1583,14 +1087,16 @@ export interface operations {
             /** @description The picture (WebP) */
             200: {
                 headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "image/webp": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1600,7 +1106,7 @@ export interface operations {
             };
         };
     };
-    delete_api_pictures__picture_id__delete: {
+    delete_picture: {
         parameters: {
             query?: never;
             header?: never;
@@ -1611,15 +1117,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1629,7 +1135,7 @@ export interface operations {
             };
         };
     };
-    edit_api_pictures__picture_id__patch: {
+    edit: {
         parameters: {
             query?: never;
             header?: never;
@@ -1644,7 +1150,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1653,8 +1159,8 @@ export interface operations {
                     "application/json": components["schemas"]["PictureOut"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1664,7 +1170,7 @@ export interface operations {
             };
         };
     };
-    health_health_get: {
+    survey_schema: {
         parameters: {
             query?: never;
             header?: never;
@@ -1673,13 +1179,347 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_survey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: {
+                pictures?: "delete" | null;
+            };
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswersIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    results: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundEditIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgainIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

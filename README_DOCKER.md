@@ -159,10 +159,10 @@ proxy in the way (for example the one of the tunnel) needs the same.
 (it fetches the picture from the address). Check it from the NAS:
 
 ```bash
-docker exec <backend-container> python -c "import urllib.request; urllib.request.urlopen('https://example.org', timeout=5)"
+sudo docker exec survey-backend timeout 5 bash -c '</dev/tcp/example.org/443' && echo works
 ```
 
-No output means it works; a traceback means the container has no outside access (a firewall rule, or a Docker network
+"works" means it does; an error or no output means the container has no outside access (a firewall rule, or a Docker network
 without a route). Choosing a file, pasting a picture and "From my pictures" work without it.
 
 ### Rolling back an update
@@ -186,47 +186,3 @@ sudo docker-compose up -d backend frontend
 ```
 
 Re-enable the task once a fixed version is published.
-
-## Trying the Go backend
-
-A drop-in replacement of the backend, written in Go, is on trial: same API, same database, same settings, a fraction
-of the memory (image `ghcr.io/frankandreas/family-survey-backend-go`). Switching is two lines of `compose.yaml`, both
-marked `# Python` in the backend service; the replacements are in the comment above them.
-
-**Measure first**, with the Python backend after a day of normal use (`VmRSS` + `VmSwap` of the container's main
-process, so memory pushed out to swap still counts; `docker stats` as well). `scripts/measure-memory.sh` reads them
-and splits `VmRSS` into `RssAnon` and `RssFile`: compare `RssAnon + VmSwap`, the memory that competes for RAM and
-swap (`RssFile` is shared libraries, which the kernel drops and reads again). Copy it to the app folder (on the NAS it
-needs sudo to find the container's process):
-
-```bash
-sudo ./measure-memory.sh survey-backend
-sudo docker stats --no-stream survey-backend
-```
-
-**Switch to Go:** back up the database (`cp ./data/survey.db ./data/survey.db.before-go`), then in `compose.yaml`
-
-```yaml
-    image: ghcr.io/frankandreas/family-survey-backend-go:latest
-      test: [ "CMD", "survey", "healthcheck" ]
-```
-
-and `sudo docker-compose up -d backend`. `GOMEMLIMIT=64MiB` (already in the environment) is the Go backend's soft
-memory cap. After a day, measure again the same way.
-
-**Switch back:** the two lines as they were (the image `ghcr.io/frankandreas/family-survey-backend:latest` and the
-`python3 …` healthcheck) and `sudo docker-compose up -d backend`. Both read and write the same database, so
-nothing is lost either way.
-
-During the trial:
-
-- The Go backend starts only on a database at the current version (Alembic `0005`, which the Python backend of
-  today leaves) or an empty one; it never changes the database's layout. A database at any other version is refused
-  at start (the log says which), so switch back to Python and let it update the database first.
-- Pictures uploaded under Python and uploaded again under Go are stored a second time (Go's WebP bytes differ), a
-  one-off duplicate in "My pictures".
-- The update script backs up the database with either image (the Go one has `survey backup -` instead of Python);
-  copy the new `nas-update.sh` to the app folder before switching.
-- `docker compose up --build` builds `./backend` (the Python one) whatever the image line says; use the published
-  images.
-- The check under "Reaching the internet" runs Python, which the Go image doesn't have: run it before switching.

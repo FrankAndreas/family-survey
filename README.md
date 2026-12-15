@@ -31,10 +31,9 @@ The design is in [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-13-f
 
 ## Running it
 
-Two Docker containers (FastAPI backend with SQLite in `data/`, nginx with the React frontend) on port 8092.
+Two Docker containers (Go backend with SQLite in `data/`, nginx with the React frontend) on port 8092.
 Installation on a Synology NAS, HTTPS at home, outside access and automatic updates:
 [`README_DOCKER.md`](README_DOCKER.md).
-A Go backend (`backend-go/`) is on trial as a drop-in replacement: "Trying the Go backend" in README_DOCKER.md.
 
 Background: the design in [`docs/superpowers/specs/`](docs/superpowers/specs/) and the implementation plan in
 [`docs/superpowers/plans/`](docs/superpowers/plans/).
@@ -42,19 +41,21 @@ Background: the design in [`docs/superpowers/specs/`](docs/superpowers/specs/) a
 ## Development
 
 ```bash
-python3 -m venv venv
-venv/bin/pip install -r backend/requirements.txt -r tests/requirements.txt
 scripts/dev-backend.sh                      # API on :8000, database in backend/data; logins from a family hub on :8086
 cd frontend && npm install && npm run dev   # app on :5173, /api forwarded to :8000
 git config core.hooksPath .githooks         # pre-commit: frontend type-check and lint when frontend files change
 ```
 
+The backend is written in Go (Huma for the API, sqlc for the queries in `backend/internal/db/queries`, libvips for the
+pictures). Go and libvips aren't needed on the machine: `scripts/go-dev.sh <command>` runs a command in a dev container,
+e.g. `scripts/go-dev.sh sqlc generate` after changing a query.
+
 ## Tests
 
 ```bash
-venv/bin/pytest                                      # backend
+scripts/go-dev.sh go test ./...                      # backend
 cd frontend && npm test && npm run lint && npm run build
-cd e2e && E2E_PYTHON=../venv/bin/python HUB_PYTHON=<hub venv>/bin/python npm test   # browser tests, see e2e/README.md
+cd e2e && HUB_PYTHON=<hub venv>/bin/python npm test   # browser tests, see e2e/README.md
 ```
 
 The browser tests start a real family hub (a `family-hub` checkout next to this repo), the backend and the frontend on
