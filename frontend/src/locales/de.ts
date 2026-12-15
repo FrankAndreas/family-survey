@@ -32,6 +32,8 @@ const de = {
         roundProgress: 'Runde {{round}} · {{submitted}} von {{total}}',
         open: 'offen',
         closed: 'geschlossen',
+        yourAnswer: 'Deine Antwort:',
+        answer: 'Antworten',
         newSurvey: 'Neue Umfrage',
         emptyTitle: 'Noch keine Umfragen',
         empty: 'Starte eine Umfrage, und die Familie antwortet mit Ja, Vielleicht oder Nein.',
@@ -111,6 +113,8 @@ const de = {
         gone: 'Diese Umfrage gibt es nicht mehr',
     },
     results: {
+        answer: 'Antworten',
+        changeAnswer: 'Antwort ändern',
         noSection: 'Ohne Abschnitt',
         roundHeading: 'Runde {{round}}',
         progress: '{{submitted}} von {{total}} abgeschickt',

@@ -34,6 +34,8 @@ const en: typeof de = {
         roundProgress: 'Round {{round}} · {{submitted}} of {{total}}',
         open: 'open',
         closed: 'closed',
+        yourAnswer: 'Your answer:',
+        answer: 'Answer',
         newSurvey: 'New survey',
         emptyTitle: 'No surveys yet',
         empty: 'Start a survey and the family answers with yes, maybe or no.',
@@ -113,6 +115,8 @@ const en: typeof de = {
         gone: 'This survey no longer exists',
     },
     results: {
+        answer: 'Answer',
+        changeAnswer: 'Change answer',
         noSection: 'No section',
         roundHeading: 'Round {{round}}',
         progress: '{{submitted}} of {{total}} submitted',

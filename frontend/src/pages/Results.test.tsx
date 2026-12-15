@@ -49,6 +49,32 @@ const open = () => {
 };
 
 describe('results page', () => {
+    it('the author who takes part answers from here: Antworten, then Antwort ändern', async () => {
+        getSurvey.mockResolvedValue({ ...openView, is_participant: true, my_submitted_at: null });
+        getResults.mockResolvedValue(results);
+        show();
+        expect(await screen.findByRole('link', { name: 'Antworten' })).toHaveAttribute('href', '/s/s1');
+    });
+
+    it('after submitting, the link says Antwort ändern', async () => {
+        getSurvey.mockResolvedValue({ ...openView, is_participant: true, my_submitted_at: '2026-12-05T11:00:00Z' });
+        getResults.mockResolvedValue(results);
+        show();
+        expect(await screen.findByRole('link', { name: 'Antwort ändern' })).toHaveAttribute('href', '/s/s1');
+    });
+
+    it('no answer link for an author who takes no part, or once the round is closed', async () => {
+        open();
+        show();
+        await screen.findByRole('button', { name: 'Schliessen' });
+        expect(screen.queryByRole('link', { name: /^Antwort/ })).not.toBeInTheDocument();
+        getSurvey.mockResolvedValue({ ...closedView, is_participant: true });
+        getResults.mockResolvedValue(closedResults);
+        show();
+        await screen.findByRole('link', { name: 'Nochmals senden' });
+        expect(screen.queryByRole('link', { name: /^Antwort/ })).not.toBeInTheDocument();
+    });
+
     it('a draft has no results: its author is taken to the draft form', async () => {
         getSurvey.mockResolvedValue(openView);
         getResults.mockRejectedValue(failure(409, 'not_sent_yet'));

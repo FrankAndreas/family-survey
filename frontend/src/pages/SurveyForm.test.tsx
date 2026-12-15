@@ -184,7 +184,7 @@ describe('new mode', () => {
         await user.click(chip('Lena'));
         await user.click(screen.getByRole('button', { name: 'Umfrage starten' }));
         expect(createSurvey).toHaveBeenCalledWith(newBody);
-        await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1/results'));
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1'));
     });
 });
 
@@ -230,7 +230,7 @@ describe('drafts', () => {
         expect(sendDraft).not.toHaveBeenCalled();
     });
 
-    it('sending checks everything, then saves and sends, and goes to the results', async () => {
+    it('sending checks everything, then saves and sends, and goes to the survey (answer page, or results for an author who takes no part)', async () => {
         getSurvey.mockResolvedValue(draftView);
         saveDraft.mockResolvedValue(draftView);
         sendDraft.mockResolvedValue({ ...draftView, draft: false });
@@ -247,7 +247,7 @@ describe('drafts', () => {
         await user.click(sendButton());
         expect(saveDraft).toHaveBeenCalledWith('d1', { title: DRAFT_TITLE, kind: 'yes_no', items: ['Wandern'], question: null, pairs: [], sections: [] });
         expect(sendDraft).toHaveBeenCalledWith('d1', [2]);
-        await waitFor(() => expect(router.state.location.pathname).toBe('/s/d1/results'));
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/d1'));
     });
 
     it('saving a draft stays, says so, and leaving afterwards does not ask', async () => {
@@ -328,7 +328,7 @@ describe('again mode', () => {
         getSurvey.mockResolvedValue({ ...closed, default_participants: [2, 3] });
         sendAgain.mockResolvedValue(open);
         const user = userEvent.setup();
-        show('/s/s1/again');
+        const router = show('/s/s1/again');
         await screen.findByDisplayValue('Wandern');
         expect(chip('Mia')).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByRole('button', { name: /Punkt hinzufügen/ })).toBeEnabled();
@@ -336,6 +336,7 @@ describe('again mode', () => {
         await user.type(screen.getByLabelText('Punkt 3'), 'Museum');
         await user.click(screen.getByRole('button', { name: 'Neue Runde starten' }));
         expect(sendAgain).toHaveBeenCalledWith('s1', againBody);
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/s1'));
     });
 
     it('on an open round goes to the results', async () => {
@@ -476,7 +477,7 @@ describe('picture surveys', () => {
             items: [],
             pairs: [{ picture_a: strand.id, picture_b: berge.id, label_a: strand.label, label_b: berge.label }],
         });
-        await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1/results'));
+        await waitFor(() => expect(router.state.location.pathname).toBe('/s/n1'));
     });
 });
 
