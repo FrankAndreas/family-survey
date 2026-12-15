@@ -10,13 +10,15 @@ import { toAnswer } from './Home.test-helper';
 
 vi.mock('../surveys', async (original) => ({ ...(await original<typeof import('../surveys')>()), getHome: vi.fn() }));
 const getHome = vi.mocked(surveys.getHome);
+const TITLE = toAnswer.to_answer[1].title;
+const AUTHOR = toAnswer.to_answer[1].author.name;
 
 beforeAll(() => i18n.changeLanguage('de'));
 beforeEach(() => vi.resetAllMocks());
 
-const show = () =>
+const show = (state?: unknown) =>
     render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[{ pathname: '/', state }]}>
             <Home />
         </MemoryRouter>,
     );
@@ -34,6 +36,18 @@ describe('start page loading', () => {
         show();
         expect(screen.getByRole('link', { name: 'Neue Umfrage' })).toHaveAttribute('href', '/new');
         expect(screen.getByRole('link', { name: 'Meine Bilder' })).toHaveAttribute('href', '/pictures');
+    });
+
+    it('says a survey was started, or answers were sent, when coming from there', async () => {
+        getHome.mockResolvedValue(toAnswer);
+        show({ notice: 'started', title: TITLE });
+        expect(await screen.findByRole('status')).toHaveTextContent(`«${TITLE}» ist gestartet.`);
+    });
+
+    it('after sending answers it says so, with who closes the survey', async () => {
+        getHome.mockResolvedValue(toAnswer);
+        show({ notice: 'sent', title: TITLE, author: AUTHOR });
+        expect(await screen.findByRole('status')).toHaveTextContent(`Antworten zu «${TITLE}» abgeschickt. Du kannst sie ändern, bis ${AUTHOR} die Umfrage schliesst.`);
     });
 
     it('a 503 shows the error instead of the list', async () => {

@@ -10,6 +10,7 @@ import PeoplePicker, { type Choosable } from '../components/PeoplePicker';
 import { loadPictureLimits, type PictureLimits } from '../pictures';
 import { answeredCount, emptySection, initialState, newItem, newPair, toBody, toDraftBody, validate, validateDraft, type FormError, type FormPair, type FormState, type Mode, type SurveyKind } from '../surveyForm';
 import { loadSchema, type Limits } from '../surveySchema';
+import type { HomeNotice } from './Home';
 import { createDraft, createSurvey, deleteSurvey, editRound, getPeople, getSurvey, saveDraft, sendAgain, sendDraft, type PersonOut, type SurveyView } from '../surveys';
 import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, ERROR, INPUT, PAGE } from '../ui';
 
@@ -210,9 +211,9 @@ export default function SurveyForm() {
             else if (mode === 'edit') await editRound(id, toBody('edit', state!, view!));
             else await sendAgain(id, toBody('again', state!, view!));
             done.current = true;
-            // A started round opens on the survey: its author answers there if they take part, and is sent on to the
-            // results if not; an edit of a running round goes straight to the results
-            await navigate(mode === 'edit' ? `/s/${target}/results` : `/s/${target}`);
+            // An edit of a running round shows its results; a started round goes home, which says so
+            if (mode === 'edit') await navigate(`/s/${target}/results`);
+            else await navigate('/', { state: { notice: 'started', title: state!.title.trim() } satisfies HomeNotice });
         } catch (e) {
             setError(errorMessage(e));
         } finally {

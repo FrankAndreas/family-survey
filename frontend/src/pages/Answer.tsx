@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useBlocker, useParams } from 'react-router-dom';
+import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import type { HomeNotice } from './Home';
 import { errorMessage, errorStatus } from '../api';
 import AnswerButtons from '../components/AnswerButtons';
 import PairChoice from '../components/PairChoice';
@@ -22,6 +23,9 @@ const savedAnswers = (view: SurveyView): Answers =>
 
 export default function Answer() {
     const { t } = useTranslation();
+    const navigate = useNavigate();
+    // Sent: the way home is not "leaving with unsent answers"
+    const sent = useRef(false);
     const { id = '' } = useParams();
     const [view, setView] = useState<SurveyView | null>(null);
     const [answers, setAnswers] = useState<Answers>({});
@@ -59,7 +63,7 @@ export default function Answer() {
 
     // In-app leaving (links, back button) asks via the router; closing the tab or reloading via the browser
     // Once it turned out to be closed nothing can be sent, so there is nothing to protect
-    const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !closedNow && currentLocation.pathname !== nextLocation.pathname);
+    const blocker = useBlocker(({ currentLocation, nextLocation }) => !sent.current && dirty && !closedNow && currentLocation.pathname !== nextLocation.pathname);
     useEffect(() => {
         if (blocker.state !== 'blocked') return;
         if (window.confirm(t('answer.leave'))) blocker.proceed();
@@ -122,9 +126,8 @@ export default function Answer() {
         setError(null);
         try {
             const updated = await submitAnswers(view!.id, view!, answers);
-            setView(updated);
-            setAnswers(savedAnswers(updated));
-            setChangedNotice(false);
+            sent.current = true;
+            await navigate('/', { state: { notice: 'sent', title: updated.title, author: updated.author.name } satisfies HomeNotice });
         } catch (e) {
             if (errorCode(e) === 'survey_changed') {
                 await reload();

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { login, newPerson, otherPage, personButton } from './helpers';
+import { login, newPerson, openStarted, otherPage, personButton, sentHome } from './helpers';
 
 async function noViolations(page: Page, state: string) {
     const { violations } = await new AxeBuilder({ page })
@@ -33,7 +33,7 @@ test('sections: created in the form, answered with the shortcut, shown in the re
     await personButton(page, lena.name).click();
     await noViolations(page, 'form with sections');
     await page.getByRole('button', { name: 'Start survey' }).click();
-    await expect(page.getByRole('heading', { name: 'Holidays' })).toBeVisible();
+    await openStarted(page, 'Holidays');
 
     // Lena: yes to Stay one by one, then "All: No" for Adventure
     await lenaPage.goto('/');
@@ -45,7 +45,7 @@ test('sections: created in the form, answered with the shortcut, shown in the re
     await lenaPage.getByRole('group', { name: 'Camping', exact: true }).getByRole('button', { name: 'Maybe' }).click();
     await lenaPage.getByRole('button', { name: 'All in “Adventure”: No' }).click();
     await lenaPage.getByRole('button', { name: 'Submit' }).click();
-    await expect(lenaPage.getByRole('status')).toContainText('Submitted.');
+    await sentHome(lenaPage, 'Holidays');
 
     // The author sees the headings in the results, with the answers under them
     await page.reload();

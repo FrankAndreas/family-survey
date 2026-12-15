@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API, fixture, login, newPerson, otherPage, personButton } from './helpers';
+import { API, fixture, login, newPerson, openStarted, otherPage, personButton, sentHome } from './helpers';
 
 // A 1x1 PNG, the third picture of the test (the two fixtures are JPEGs)
 const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
@@ -36,7 +36,7 @@ test('a picture survey: made from uploads and the collection, answered by tappin
     await expect(slot(page, 'B', 2).getByRole('textbox', { name: 'Label B' })).toHaveValue('dot');
     await personButton(page, lena.name).click();
     await page.getByRole('button', { name: 'Start survey' }).click();
-    await expect(page.getByRole('heading', { name: 'Colours' })).toBeVisible();
+    await openStarted(page, 'Colours');
     await expect(page.getByText('0 of 1 submitted').first()).toBeVisible();
 
     // Lena taps the first picture of pair 1 and the second of pair 2
@@ -48,7 +48,8 @@ test('a picture survey: made from uploads and the collection, answered by tappin
     await pairs.nth(0).getByRole('radio').first().click();
     await pairs.nth(1).getByRole('radio').last().click();
     await lenaPage.getByRole('button', { name: 'Submit' }).click();
-    await expect(lenaPage.getByRole('status')).toContainText('Submitted.');
+    await sentHome(lenaPage, 'Colours');
+    await lenaPage.getByRole('link', { name: /Colours/ }).click();
     const pictureUrl = await pairs.nth(0).locator('img').first().getAttribute('src');
     expect(pictureUrl).toMatch(/^\/api\/pictures\/[0-9a-f-]{36}$/);
 

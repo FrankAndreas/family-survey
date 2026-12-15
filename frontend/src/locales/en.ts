@@ -35,6 +35,8 @@ const en: typeof de = {
         open: 'open',
         closed: 'closed',
         yourAnswer: 'Your answer:',
+        started: '«{{title}}» has started.',
+        sent: 'Answers to «{{title}}» sent. You can change them until {{author}} closes the survey.',
         answer: 'Answer',
         newSurvey: 'New survey',
         emptyTitle: 'No surveys yet',

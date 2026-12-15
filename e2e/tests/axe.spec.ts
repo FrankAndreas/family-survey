@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { answerAll, login, newPerson, startPictureSurvey, startSurvey, withTheme } from './helpers';
+import { answerAll, login, newPerson, sentHome, startPictureSurvey, startSurvey, withTheme } from './helpers';
 
 async function noViolations(page: Page, state: string) {
     const { violations } = await new AxeBuilder({ page })
@@ -42,6 +42,9 @@ for (const theme of ['aurora', 'light', 'pastel']) test(`no serious accessibilit
     await noViolations(page, 'answer');
     await page.getByRole('group', { name: 'Saturday' }).getByRole('button', { name: 'Yes' }).click();
     await page.getByRole('button', { name: 'Submit' }).click();
+    await sentHome(page, 'Barbecue');
+    await noViolations(page, 'start page after sending');
+    await page.goto(`/s/${other}`);
     await expect(page.getByRole('status')).toContainText('Submitted.');
     await noViolations(page, 'answer submitted');
 

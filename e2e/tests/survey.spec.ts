@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { answerAll, login, newPerson, otherPage, personButton, withTheme } from './helpers';
+import { answerAll, login, newPerson, openStarted, otherPage, personButton, sentHome, withTheme } from './helpers';
 
 const answer = (page: Page, item: string, value: 'Yes' | 'Maybe' | 'No') =>
     page.getByRole('group', { name: item, exact: true }).getByRole('button', { name: value }).click();
@@ -24,7 +24,7 @@ for (const theme of ['aurora', 'light']) test(`a survey through two rounds (${th
     await personButton(page, lena.name).click();
     await personButton(page, tim.name).click();
     await page.getByRole('button', { name: 'Start survey' }).click();
-    await expect(page.getByRole('heading', { name: 'Weekend' })).toBeVisible();
+    await openStarted(page, 'Weekend');
     await expect(page.getByText('0 of 2 submitted').first()).toBeVisible();
     const id = new URL(page.url()).pathname.split('/')[2];
 
@@ -35,7 +35,7 @@ for (const theme of ['aurora', 'light']) test(`a survey through two rounds (${th
     await answer(lenaPage, 'Zoo', 'Yes');
     await answer(lenaPage, 'Cinema', 'Maybe');
     await lenaPage.getByRole('button', { name: 'Submit' }).click();
-    await expect(lenaPage.getByRole('status')).toContainText('Submitted.');
+    await sentHome(lenaPage, 'Weekend');
 
     // The author sees one of two, and rewords Zoo
     await page.reload();
@@ -49,10 +49,12 @@ for (const theme of ['aurora', 'light']) test(`a survey through two rounds (${th
 
     // Lena is asked to check, and submits again
     await lenaPage.reload();
+    await expect(lenaPage.getByText('changed, please check')).toBeVisible();
+    await lenaPage.getByRole('link', { name: /Weekend/ }).click();
     await expect(lenaPage.getByText('Changed, before: «Zoo»')).toBeVisible();
     await lenaPage.getByRole('button', { name: 'Submit' }).click();
-    await expect(lenaPage.getByRole('status')).toContainText('Submitted.');
-    await expect(lenaPage.getByText('Changed, before')).toHaveCount(0);
+    await sentHome(lenaPage, 'Weekend');
+    await expect(lenaPage.getByText('changed, please check')).toHaveCount(0);
 
     // Closed: nothing is left for Lena
     await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -65,6 +67,7 @@ for (const theme of ['aurora', 'light']) test(`a survey through two rounds (${th
     await page.getByRole('button', { name: '+ Add item' }).click();
     await page.getByRole('textbox', { name: 'Item 3' }).fill('Swimming');
     await page.getByRole('button', { name: 'Start new round' }).click();
+    await openStarted(page, 'Weekend');
     await expect(page.getByText('Round 2 · 0 of 2 submitted')).toBeVisible();
     await answerAll(request, lena, id);
     await answerAll(request, tim, id, 'no');
