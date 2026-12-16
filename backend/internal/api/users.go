@@ -74,7 +74,7 @@ func (s *server) registerUsers() {
 			"the one of up to a minute ago.",
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []PersonOut }, error) {
 		if login, _ := auth.RequestLogin(request(ctx)); login != nil {
-			if _, err := s.Auth.People.Refresh(ctx, *login, true); errors.Is(err, hub.ErrUnavailable) {
+			if _, err := s.Auth.People.RefreshNow(ctx, *login); errors.Is(err, hub.ErrUnavailable) {
 				return nil, apierr.New(http.StatusServiceUnavailable, "hub_unavailable", nil)
 			} else if err != nil {
 				return nil, err
