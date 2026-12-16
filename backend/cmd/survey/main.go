@@ -14,9 +14,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/frankandreas/family-hub/go/hub"
+
 	"github.com/frankandreas/family-survey/backend/internal/api"
 	"github.com/frankandreas/family-survey/backend/internal/db"
-	"github.com/frankandreas/family-survey/backend/internal/hub"
 	"github.com/frankandreas/family-survey/backend/internal/pictures"
 )
 
@@ -60,7 +61,7 @@ func serve(args []string) error {
 	if err := db.Setup(conn); err != nil {
 		return err
 	}
-	client := &hub.Client{}
+	client := &hub.Client{DefaultAppKey: "survey"}
 	slog.Info("Family hub", "url", client.HubURL(), "logins", client.PublicURL(), "app_key", client.AppKey())
 	srv := &http.Server{
 		Addr:              addr,

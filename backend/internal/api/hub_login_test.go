@@ -16,9 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/frankandreas/family-hub/go/hub"
+	"github.com/frankandreas/family-hub/go/hub/fakehub"
+
 	"github.com/frankandreas/family-survey/backend/internal/apitest"
-	"github.com/frankandreas/family-survey/backend/internal/hub"
-	"github.com/frankandreas/family-survey/backend/internal/hub/fakehub"
 	"github.com/frankandreas/family-survey/backend/internal/people"
 )
 

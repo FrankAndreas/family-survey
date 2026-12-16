@@ -13,9 +13,10 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/frankandreas/family-hub/go/hub"
+
 	"github.com/frankandreas/family-survey/backend/internal/auth"
 	"github.com/frankandreas/family-survey/backend/internal/config"
-	"github.com/frankandreas/family-survey/backend/internal/hub"
 	"github.com/frankandreas/family-survey/backend/internal/linkfetch"
 )
 
@@ -74,7 +75,7 @@ func Document() ([]byte, error) {
 
 func newServer(deps Deps) (*server, *http.ServeMux) {
 	if deps.Hub == nil {
-		deps.Hub = &hub.Client{}
+		deps.Hub = &hub.Client{DefaultAppKey: "survey"}
 	}
 	if deps.Auth == nil {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)

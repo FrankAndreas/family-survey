@@ -10,11 +10,12 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/frankandreas/family-hub/go/hub"
+
 	"github.com/frankandreas/family-survey/backend/internal/apierr"
 	"github.com/frankandreas/family-survey/backend/internal/auth"
 	"github.com/frankandreas/family-survey/backend/internal/config"
 	"github.com/frankandreas/family-survey/backend/internal/db/q"
-	"github.com/frankandreas/family-survey/backend/internal/hub"
 	"github.com/frankandreas/family-survey/backend/internal/limits"
 )
 

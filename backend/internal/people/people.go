@@ -22,9 +22,10 @@ import (
 	"github.com/mattn/go-sqlite3"
 	"golang.org/x/text/cases"
 
+	"github.com/frankandreas/family-hub/go/hub"
+
 	"github.com/frankandreas/family-survey/backend/internal/db"
 	"github.com/frankandreas/family-survey/backend/internal/db/q"
-	"github.com/frankandreas/family-survey/backend/internal/hub"
 )
 
 const (

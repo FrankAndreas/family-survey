@@ -13,8 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/frankandreas/family-hub/go/hub/fakehub"
+
 	"github.com/frankandreas/family-survey/backend/internal/apitest"
-	"github.com/frankandreas/family-survey/backend/internal/hub/fakehub"
 )
 
 // Request validation answers 422 with a list of {type, loc, msg}, as FastAPI does, but never with the value that was
