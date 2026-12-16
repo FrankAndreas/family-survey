@@ -183,7 +183,7 @@ sudo docker tag ghcr.io/frankandreas/family-survey-frontend:previous ghcr.io/fra
 #    was killed during a write is removed just before: SQLite would apply it to the restored database.
 sudo docker stop survey-backend
 sudo sh -c 'gunzip -c db-backups/survey-YYYYMMDD-HHMMSS.sqlite.gz > data/restored.db &&
-    chown --reference=data/survey.db data/restored.db &&
+    chown --reference=data data/restored.db &&
     rm -f data/survey.db-journal &&
     mv data/restored.db data/survey.db'
 
