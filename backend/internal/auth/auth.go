@@ -203,25 +203,15 @@ func (a *Auth) resolve(ctx context.Context, login hub.Login, outside bool) (q.Us
 		return q.User{}, false, apierr.New(http.StatusForbidden, "no_access", nil)
 	}
 	key := forcedKey{person.ID, hub.Key(login)}
-	wait := hub.TimeoutSeconds * time.Second
-	// Beside the request: nobody waits for the hub's people list
-	a.People.RefreshSoon(login)
 	user, found, err := a.active(ctx, person.ID)
 	if err != nil {
 		return q.User{}, false, err
 	}
 	if !found {
 		// Given access a moment ago: the people kept here are older than that
-		if _, err := a.People.Refresh(ctx, login, true); err != nil {
+		if _, err := a.People.RefreshNow(ctx, login); err != nil {
 			return q.User{}, false, err
 		}
-		if user, found, err = a.active(ctx, person.ID); err != nil {
-			return q.User{}, false, err
-		}
-	}
-	if !found {
-		// Another request of theirs was refreshing at the same moment: wait for it, then look again
-		a.People.WaitForRunning(wait)
 		if user, found, err = a.active(ctx, person.ID); err != nil {
 			return q.User{}, false, err
 		}
@@ -236,12 +226,18 @@ func (a *Auth) resolve(ctx context.Context, login hub.Login, outside bool) (q.Us
 	switch {
 	case user.Role != person.Role:
 		// The hub's role may be newer than the row's (refreshed once a minute); a hub that doesn't answer now is a
-		// 503, not an error 500
-		if _, err := a.People.Refresh(ctx, login, true); err != nil {
+		// 503, not an error 500. Not skipped for a running refresh: the old role may allow more
+		applied, err := a.People.RefreshNow(ctx, login)
+		if err != nil {
 			return q.User{}, false, err
 		}
 		if err := reload(); err != nil {
 			return q.User{}, false, err
+		}
+		if !applied && user.Role != person.Role {
+			// The hub listed no one for this login, so the row can't be settled: the lower of the two roles counts for
+			// this request. They differ, so one of them is CHILD
+			user.Role = "CHILD"
 		}
 	case user.Theme.String != person.Theme || user.Color.String != person.Color:
 		// The look (theme, colour) picked in the hub a moment ago: the people kept here don't have it yet. The kept
@@ -260,7 +256,7 @@ func (a *Auth) resolve(ctx context.Context, login hub.Login, outside bool) (q.Us
 			} else {
 				// Skipped, another refresh is running and may have fetched before the change: wait, and force
 				// again at the next request
-				a.People.WaitForRunning(wait)
+				a.People.WaitForRunning(ctx, hub.TimeoutSeconds*time.Second)
 			}
 			if err := reload(); err != nil {
 				return q.User{}, false, err
@@ -270,6 +266,9 @@ func (a *Auth) resolve(ctx context.Context, login hub.Login, outside bool) (q.Us
 		// Settled: a look set back to an earlier one must be forced anew
 		a.setForced(key, nil)
 	}
+	// The routine refresh comes last and runs beside the request, so nobody waits for the hub's people list. Started
+	// earlier it would be the one refresh at a time, and what the request must know now would be skipped for it
+	a.People.RefreshSoon(login)
 	return user, session.Renew, nil
 }
 
@@ -282,10 +281,6 @@ func (a *Auth) Middleware(api huma.API) func(huma.Context, func(huma.Context)) {
 		r, _ := humago.Unwrap(ctx)
 		viewer, renew, err := a.Resolve(r)
 		if err != nil {
-			var answer *apierr.Error
-			if !errors.As(err, &answer) {
-				a.log().Error("Resolving the login failed", "error", err)
-			}
 			apierr.Write(api, ctx, err)
 			return
 		}
