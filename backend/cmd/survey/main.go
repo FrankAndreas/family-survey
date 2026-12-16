@@ -4,10 +4,13 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -17,7 +20,9 @@ import (
 	"github.com/frankandreas/family-hub/go/hub"
 
 	"github.com/frankandreas/family-survey/backend/internal/api"
+	"github.com/frankandreas/family-survey/backend/internal/auth"
 	"github.com/frankandreas/family-survey/backend/internal/db"
+	"github.com/frankandreas/family-survey/backend/internal/people"
 	"github.com/frankandreas/family-survey/backend/internal/pictures"
 )
 
@@ -57,29 +62,54 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer conn.Close() // for a start that fails; app.serve closes it itself
+	// Before the start: with the port taken, nothing else is begun
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close() // for a start that fails, as above
 	if err := db.Setup(conn); err != nil {
 		return err
 	}
 	client := &hub.Client{DefaultAppKey: "survey"}
 	slog.Info("Family hub", "url", client.HubURL(), "logins", client.PublicURL(), "app_key", client.AppKey())
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           api.New(api.Deps{DB: conn, Hub: client}),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	logins := auth.New(conn, client, nil)
+	a := &app{conn: conn, people: logins.People, handler: api.New(api.Deps{DB: conn, Hub: client, Auth: logins})}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutdown)
-	}()
-	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
-		return err
+	return a.serve(ctx, listener, stopWithin)
+}
+
+// stopWithin is how long stopping may take in all: Docker kills the app 10 seconds after the stop signal.
+const stopWithin = 8 * time.Second
+
+// app is the running app: the handler, and what works beside its requests.
+type app struct {
+	conn    *sql.DB
+	people  *people.People
+	handler http.Handler
+}
+
+// serve answers the listener's requests until ctx ends. Then it takes no more, lets those running and the people
+// refresh beside them finish, all together within grace, and closes the database last.
+func (a *app) serve(ctx context.Context, listener net.Listener, grace time.Duration) error {
+	srv := &http.Server{Handler: a.handler, ReadHeaderTimeout: 10 * time.Second}
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(listener) }()
+	var failed error
+	select {
+	case failed = <-served:
+	case <-ctx.Done():
 	}
-	return nil
+	stopping, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	if err := srv.Shutdown(stopping); err != nil {
+		slog.Warn("Requests were still running at the stop and are cut off", "error", err)
+		srv.Close()
+	}
+	a.people.WaitForRunning(stopping, grace)
+	return errors.Join(failed, a.conn.Close())
 }
 
 // databaseURL is as the Python backend's database.py: unset means the default, an empty value is taken as it is.
