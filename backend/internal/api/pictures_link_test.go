@@ -10,10 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/frankandreas/family-hub/go/hub/fakehub"
+
 	"github.com/frankandreas/family-survey/backend/internal/api"
 	"github.com/frankandreas/family-survey/backend/internal/apierr"
 	"github.com/frankandreas/family-survey/backend/internal/apitest"
-	"github.com/frankandreas/family-survey/backend/internal/hub/fakehub"
 )
 
 const fromLink = "/api/pictures/from-link"

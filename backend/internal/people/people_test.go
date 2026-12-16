@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/frankandreas/family-survey/backend/internal/hub"
+	"github.com/frankandreas/family-hub/go/hub"
 )
 
 // name_key is name.strip().casefold() in Python: full case folding, so "Strauß" and "STRAUSS" are one name

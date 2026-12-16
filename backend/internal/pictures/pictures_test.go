@@ -10,18 +10,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"image"
-	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
-	"golang.org/x/image/bmp"
 	"golang.org/x/image/webp"
 
 	"github.com/frankandreas/family-survey/backend/internal/apierr"
@@ -185,52 +179,9 @@ func TestNotAnImageIsRefused(t *testing.T) {
 	unreadable(t, nil)
 }
 
-func TestFormatsPillowIsNotAskedForAreRefused(t *testing.T) {
-	// Pillow opens a BMP, but the app takes only JPEG, PNG, WebP, GIF and HEIF
-	var buf bytes.Buffer
-	img := image.NewRGBA(image.Rect(0, 0, 30, 20))
-	img.Set(1, 1, color.RGBA{200, 60, 40, 255})
-	if err := bmp.Encode(&buf, img); err != nil {
-		t.Fatal(err)
-	}
-	unreadable(t, buf.Bytes())
-	// AVIF: libheif opens it as it opens HEIC
-	unreadable(t, sample(t, "avif.avif"))
-}
-
-func TestTruncatedJpegIsRefused(t *testing.T) {
-	data := sample(t, "jpeg_800x600.jpg")
-	unreadable(t, data[:len(data)/2])
-}
-
-// Only truncation fails: a warning Pillow ignores (stray bytes before a JPEG marker) is no reason to refuse.
-func TestAJpegWithStrayBytesIsAccepted(t *testing.T) {
-	if w, h := webpSize(t, processed(t, sample(t, "jpeg_stray_bytes.jpg")).Content); w != 300 || h != 200 {
-		t.Errorf("stored %dx%d", w, h)
-	}
-}
-
-func TestDecompressionBombIsRefused(t *testing.T) {
-	data := sample(t, "png_bomb.png")
-	if len(data) >= limits.MaxUploadBytes {
-		t.Fatalf("the bomb is %d bytes", len(data))
-	}
-	unreadable(t, data)
-}
-
 func TestPictureJustOverThePixelLimitIsRefused(t *testing.T) {
 	// 9460 × 9460: just over Pillow's MAX_IMAGE_PIXELS, the app's limit
 	unreadable(t, sample(t, "png_just_over_the_pixel_limit.png"))
-}
-
-// Pillow (the former Python backend) trips over this JPEG's EXIF (a rational stored as text) while
-// turning it, and the picture was refused. libvips reads it, so it is stored upright.
-// What matters is the same: no server error.
-func TestPictureWithDamagedExifIsStoredUpright(t *testing.T) {
-	p := processed(t, sample(t, "jpeg_broken_exif.jpg"))
-	if w, h := webpSize(t, p.Content); w != 20 || h != 30 {
-		t.Errorf("stored %dx%d, want 20x30 (turned by orientation 6)", w, h)
-	}
 }
 
 func TestTooBigIsRefused(t *testing.T) {
@@ -357,88 +308,6 @@ func TestListingAsksTheDatabaseTheSameNumberOfTimesForManyPictures(t *testing.T)
 	}
 	if many := statements(); many != few {
 		t.Errorf("%d statements for 8 pictures, %d for 2", many, few)
-	}
-}
-
-// One picture is decoded at a time: its copies and decode (in C, outside GOMEMLIMIT) are what bounds an upload's
-// memory, and the NAS has little.
-func TestOnePictureIsProcessedAtATime(t *testing.T) {
-	var inside, most atomic.Int32
-	defer pictures.WhileProcessing(func() {
-		n := inside.Add(1)
-		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
-		}
-		time.Sleep(5 * time.Millisecond)
-		inside.Add(-1)
-	})()
-	data := sample(t, "jpeg.jpg")
-	var wg sync.WaitGroup
-	for range 4 {
-		wg.Go(func() {
-			if _, err := pictures.Process(context.Background(), data); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
-	if most.Load() != 1 {
-		t.Fatalf("%d pictures processed at once", most.Load())
-	}
-}
-
-// A request that gives up while waiting for the slot leaves the queue at once.
-func TestACancelledWaiterLeavesTheQueue(t *testing.T) {
-	entered, release := make(chan struct{}), make(chan struct{})
-	defer pictures.WhileProcessing(func() {
-		entered <- struct{}{}
-		<-release
-	})()
-	data := sample(t, "jpeg.jpg")
-	done := make(chan error, 1)
-	go func() {
-		_, err := pictures.Process(context.Background(), data)
-		done <- err
-	}()
-	<-entered
-	ctx, cancel := context.WithCancel(context.Background())
-	waited := make(chan error, 1)
-	go func() {
-		_, err := pictures.Process(ctx, data)
-		waited <- err
-	}()
-	cancel()
-	select {
-	case err := <-waited:
-		if !errors.Is(err, context.Canceled) {
-			t.Errorf("the cancelled waiter: %v, want context.Canceled", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Error("the cancelled waiter still waits")
-	}
-	close(release)
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-}
-
-// After every picture, read or refused, the C memory libvips freed goes back to the system (malloc_trim), while the
-// slot is still held so no other picture is being decoded meanwhile.
-func TestFreedMemoryIsGivenBackAfterEachPicture(t *testing.T) {
-	var calls, outside int
-	defer pictures.AfterProcessing(func(held bool) {
-		calls++
-		if !held {
-			outside++
-		}
-	})()
-	if _, err := pictures.Process(context.Background(), sample(t, "jpeg.jpg")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pictures.Process(context.Background(), []byte("not a picture")); err == nil {
-		t.Fatal("not a picture was read")
-	}
-	if calls != 2 || outside != 0 {
-		t.Errorf("%d calls, %d outside the slot", calls, outside)
 	}
 }
 

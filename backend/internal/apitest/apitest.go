@@ -26,12 +26,13 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/frankandreas/family-hub/go/hub"
+	"github.com/frankandreas/family-hub/go/hub/fakehub"
+
 	"github.com/frankandreas/family-survey/backend/internal/api"
 	"github.com/frankandreas/family-survey/backend/internal/apierr"
 	"github.com/frankandreas/family-survey/backend/internal/auth"
 	"github.com/frankandreas/family-survey/backend/internal/db"
-	"github.com/frankandreas/family-survey/backend/internal/hub"
-	"github.com/frankandreas/family-survey/backend/internal/hub/fakehub"
 	"github.com/frankandreas/family-survey/backend/internal/people"
 )
 
@@ -162,7 +163,7 @@ func New(t *testing.T) *World {
 		t.Fatal(err)
 	}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	client := &hub.Client{}
+	client := &hub.Client{DefaultAppKey: "survey"}
 	a := auth.New(conn, client, quiet)
 	a.People.InBackground = false
 	w := &World{t: t, DB: conn, Client: client, Auth: a, People: a.People, H: map[string]Headers{}, ID: map[string]int64{}}
