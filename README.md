@@ -55,10 +55,10 @@ e.g. `scripts/go-dev.sh sqlc generate` after changing a query.
 ```bash
 scripts/go-dev.sh go test ./...                      # backend
 cd frontend && npm test && npm run lint && npm run build
-cd e2e && HUB_PYTHON=<hub venv>/bin/python npm test   # browser tests, see e2e/README.md
+cd e2e && npm test                                              # browser tests, see e2e/README.md
 ```
 
-The browser tests start a real family hub (a `family-hub` checkout next to this repo), the backend and the frontend on
+The browser tests start a real family hub (its Docker image, `HUB_IMAGE`, default `ghcr.io/frankandreas/family-hub/backend:latest`; `docker pull` it for a newer hub), the backend and the frontend on
 ports of their own and go through a survey in two rounds (in two themes), who may see what, the phone layout and
 accessibility (axe).
 
